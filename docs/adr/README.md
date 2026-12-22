@@ -1,0 +1,10 @@
+# 架构与工程决策记录（ADR）
+
+只记录会影响后续实现、需要可追溯的决策。新决策用递增编号；状态用 `Proposed`、`Accepted`、`Superseded` 或 `Rejected`。改变已接受的决策时新建记录并链接旧记录，不静默覆盖历史。
+
+| 编号 | 主题 | 状态 |
+|---|---|---|
+| [0001](0001-repository-and-modularity.md) | 仓库位置、分层与编译期模块 | Accepted |
+| [0002](0002-ui-and-navigation.md) | WPF-UI 与 Prism 的 UI 分工、主题 | Accepted |
+| [0003](0003-prism-8-baseline.md) | Prism 8.1.97（MIT）路线 | Accepted，M0-02 验证门未完成 |
+| [0004](0004-siemens-1512-scope.md) | 首个 PLC 目标与现场前提 | Accepted |
