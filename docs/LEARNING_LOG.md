@@ -184,3 +184,45 @@
 - 没验证正式 `ForgeLine.UI`、`ForgeLine.Desktop`、测试项目或发布。
 
 **下一微步骤 M0-02e**：在同一个组合根分别验证 MediatR 12.4.1 请求/处理器和 Polly 8.9.1 resilience pipeline；不引入业务、PLC 或外部服务。详见 [M0 手册](iterations/M0.md)。
+
+### M0-02e — MediatR 12.4.1 与 Polly 8.9.1 共用组合根
+
+**这一步只回答：MediatR 的请求/处理器和 Polly 的重试管道，能不能与 Prism 共用同一个 DryIoc 容器，而不是偷偷建出第二套依赖注入？**
+
+本次仍是仓库外临时工程 `%TEMP%\forgeline-m0-02a-wpf`，没有创建正式项目、没有业务或 PLC 代码。
+
+#### 怎么做的
+
+- 在临时 `Directory.Packages.props` 中央增加 `MediatR 12.4.1`、`Polly.Core 8.9.1`；`.csproj` 的 `PackageReference` 只写包名。还原结果顶层为 MediatR 12.4.1、Polly.Core 8.9.1、Prism.DryIoc 8.1.97、WPF-UI 4.3.0；MediatR 传递 MediatR.Contracts 2.0.1、Microsoft.Extensions.DependencyInjection.Abstractions 8.0.0。Polly.Core 8.9.1 有 net10.0 目标，无传递依赖。
+- **没有使用 `services.AddMediatR(...)` 的默认程序集扫描。** 先用一个仓库外小检查程序确认该扩展的核心注册很少：IMediator、ISender、IPublisher、INotificationPublisher 与扫描出的处理器。为了让 MediatR 在现有容器中工作，本步直接显式注册它需要的对象。
+- DryIoc 4.7.7 的容器本身实现 `System.IServiceProvider`。在 `App.RegisterTypes` 里通过 `DryIocContainerExtension.Instance` 把它注册为 `IServiceProvider` 实例，再在同一容器注册 `IMediator → Mediator`、`ISender`/`IPublisher`（工厂解析 IMediator）、以及唯一的 `IRequestHandler<CompositionProbeRequest, CompositionProbeResponse> → CompositionProbeHandler`。没有创建第二个 `ServiceCollection` 最终容器。
+- 新增合成请求：`CompositionProbeRequest(20, 22)`，由 `CompositionProbeHandler` 返回 `CompositionProbeResponse(Sum=42, HandlerName="CompositionProbeHandler")`。这部分只是烟测，不是业务。
+- Polly 显式构建管道：`ResiliencePipelineBuilder().AddRetry(new RetryStrategyOptions { MaxRetryAttempts = 2, Delay = 10ms, BackoffType = Constant, ShouldHandle = PredicateBuilder.Handle<TransientProbeException>() }).Build()`，作为实例注册到同一容器。`ResilienceProbe` 单例接收 `ResiliencePipeline`，让操作前两次抛 `TransientProbeException`、第三次成功；每轮记录 `polly.attempt=N`。
+- `--smoke-mediatr-polly` 烟测同时回归 DI、模块/导航、主题，并用容器对照验证 `ResilienceProbe` 单例引用一致。
+
+#### 关键结果
+
+| 项 | 结果 |
+|---|---|
+| Debug 构建 | 还原成功；0 警告、0 错误 |
+| MediatR 请求 | `20 + 22 = 42`；`HandlerName=CompositionProbeHandler`；`compositionPassed=True` |
+| Polly 尝试次数 | 3（首次 + 2 次重试）；前两次合成瞬态异常、第三次成功 |
+| Polly 结果 | `completed-after-3-attempts`；事件包含 `polly.attempt=1/2/3`、`polly.operation.completed` |
+| 容器一致性 | ViewModel、`IGreetingService`、`ResilienceProbe` 均与容器解析结果引用一致；未创建第二容器 |
+| 回归 | Region：FirstPanel → SecondPanel → FirstPanel 成功；Dark `#FF202020` → Light `#FFFAFAFA`；四张 900×720 截图文字/状态可读 |
+| 普通启动 | 窗口可见、`Responding=True`、`WaitForInputIdle=True`，正常关闭退出码 0，无残留进程 |
+
+#### 本步要理解的概念
+
+1. **MediatR 的 `Mediator` 依赖 `IServiceProvider`，不是依赖某个特定的 DI 包**：它从传入的 provider 解析 `IRequestHandler<TRequest,TResponse>` 等对象。DryIoc 容器既然实现了 `IServiceProvider`，就可以让 MediatR 继续使用 Prism 的同一容器，避免出现“两个容器各自一份单例”的类型/生命周期错乱。
+2. **显式注册 vs 程序集扫描**：`AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(...))` 方便，但会启动时反射扫描并依赖 Microsoft DI 的服务集合模型。本步选择把需要的 handler 明确登记，数量可控、启动路径可预测，也符合暂不做运行期插件/全程序集扫描的边界。将来模块应在自己的 `RegisterTypes` 显式登记请求处理器，而不是让 Mediator 自己扫全仓。
+3. **重试次数是“额外尝试”**：`MaxRetryAttempts=2` + 首次尝试 = 总尝试 3 次。`ShouldHandle` 让策略只处理声明过的 `TransientProbeException`，不是无差别吞掉所有异常。
+4. **Polly 是操作内的策略，不是架构的自动修复器**：这只证明“合成操作失败两次后成功”。真实 PLC 读重试、总时限、超时失效通道与写不重试要在 M1 单独设计。写超时结果未知，仍绝不自动重试；连接故障的循环恢复由连接监督器负责，不把 Polly 重试套在每一层。
+
+#### 本步没有验证什么
+
+- 没验证 MediatR 通知（`INotification`）、流式请求、管道行为（`IPipelineBehavior`）、预/后处理器、异常行为或模块自行登记处理器。
+- 没验证真实 PLC、数据库或外部服务；没验证超时/取消/并发访问下的 Polly 行为，也没有把合成的 retry pipeline 当成正式业务策略。
+- 没验证正式项目中的中央包管理文件/构建属性、测试工程或发布。
+
+**下一微步骤 M0-02f（收尾）**：将本阶段实际版本、结论、限制与后续规则整合到 ADR/计划，删除仓库外临时 spike 与检查用控制台，提交结果，关闭 M0-02 验证门；之后才进入 M0-03 正式项目骨架。详见 [M0 手册](iterations/M0.md)。

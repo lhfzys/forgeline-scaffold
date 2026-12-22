@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-02 进行中**。M0-02a 最小 WPF、M0-02b WPF-UI 4.3.0 主题、M0-02c Prism 宿主/DI、M0-02d Prism 模块/Region/导航均已通过；下一步 M0-02e：在同一组合根验证 MediatR 12.4.1 请求/处理器与 Polly 8.9.1 pipeline。仓库、远程、空解决方案、规划/环境/学习文档和项目技能已建立；尚无正式应用项目或业务代码。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-02 进行中**。M0-02a 最小 WPF、M0-02b WPF-UI 主题、M0-02c Prism 宿主/DI、M0-02d 模块/Region/导航、M0-02e MediatR 12.4.1 请求/处理器与 Polly 8.9.1 pipeline 均已通过；下一步 M0-02f：整合 ADR 结论、清理临时工程并结束验证门。仓库、远程、空解决方案、规划/环境/学习文档和项目技能已建立；尚无正式应用项目或业务代码。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -71,9 +71,10 @@ templates/                              模块模板；M2 验证后再固化
 
 - .NET SDK 在 `global.json` 固定；目标框架 `net10.0-windows`。当前开发机 SDK 为 10.0.401。
 - WPF-UI 4.3.0（MIT）为基线；只能有一套 WPF 控件主题，不引入 MaterialDesign/MahApps。
-- **Prism 采用 8.1.97（最后 MIT 版本），已同意该路线；M0-02c/02d 已在 .NET 10 上通过 PrismApplication、组合根、构造注入、模块、Region 与导航验证；MediatR/Polly 仍待 M0-02e。** Prism 9.0.537 是 Community/Commercial 双许可，在未取得覆盖外包/脚手架复用的明确许可前不采用；若 8.1.97 验证失败，先停下来记录问题并重新决策，不擅自切到 Prism 9。
+- **Prism 采用 8.1.97（最后 MIT 版本），已同意该路线；M0-02c/02d 已在 .NET 10 上通过 PrismApplication、组合根、构造注入、模块、Region 与导航验证，M0-02e 已通过 MediatR/Polly 同容器验证。** Prism 9.0.537 是 Community/Commercial 双许可，在未取得覆盖外包/脚手架复用的明确许可前不采用；若 8.1.97 验证失败，先停下来记录问题并重新决策，不擅自切到 Prism 9。
 - MediatR 固定 12.4.1（Apache-2.0）；不能自动升级到改为 RPL/商业许可的新版本。
 - Polly 基线 8.9.1（BSD-3-Clause）。
+- MediatR 与 Prism 共用同一个 DryIoc 容器：把 DryIoc 容器本身注册为 `IServiceProvider`，显式注册 `IMediator` 和所需的请求处理器；不建第二套 Microsoft DI 容器，不调用默认 `AddMediatR` 做全程序集扫描（M0-02e 已验证该路径）。Polly 用 `ResiliencePipelineBuilder` 按操作显式建管道；写操作仍不得自动重试。
 - NuGet 版本统一由仓库根 `Directory.Packages.props` 中央管理（中央包管理），项目里的 `PackageReference` 不写 `Version`；新增/升级包只改中央版本文件并记录理由/许可。M0-02b 的临时工程已按此验证，M0-03 在正式仓库落盘。
 - WPF-UI 集成注意：临时/测试项目根命名空间不要以 `.Wpf` 结尾，否则生成的 `Wpf.Ui.*` 会被解析到项目子命名空间；正式 `ForgeLine.UI`/`ForgeLine.Desktop` 不受此影响。
 - S7 协议库未定；M1 比较验证 1512 真机兼容性、类型/批量读、错误语义、维护状态与许可后再定版。
@@ -95,7 +96,7 @@ templates/                              模块模板；M2 验证后再固化
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-02e：在仓库外临时工程验证 MediatR 12.4.1 请求/处理器与 Polly 8.9.1 pipeline 共用同一组合根**；完整 M0-02 结论写入 ADR 后才搭正式项目。
+- 下一步是开发计划中的 **M0-02f：将 M0-02 的实际版本/结果/限制写入 ADR、清理仓库外临时工程并结束验证门**；完成后才进入 M0-03 正式项目骨架。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。
