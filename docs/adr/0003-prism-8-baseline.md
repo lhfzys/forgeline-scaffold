@@ -23,4 +23,5 @@ Prism 8.1.97 的 NuGet 包内 `LICENSE` 经检查为标准 MIT；它是最后的
 - M0-02c 已通过：临时工程以中央包管理引用 `Prism.DryIoc 8.1.97`，实际传递 `Prism.Wpf 8.1.97`、`Prism.Core 8.1.97`、`DryIoc.dll 4.7.7`、`Microsoft.Xaml.Behaviors.Wpf 1.1.31`；`net10.0-windows` Debug 构建 0 警告 0 错误。
 - `App : PrismApplication` 的 `RegisterTypes`/`CreateShell` 正常启动；`MainWindow` 仅用构造函数接收 `MainWindowViewModel`，VM 再接收 `IGreetingService`；冒烟断言界面 VM 与服务实例都和 `Container.Resolve` 的结果引用一致，说明不是手工 new 的；普通启动可响应、正常退出。
 - 同一窗口的 WPF-UI Dark→Light 回归通过，说明 Prism 宿主与 WPF-UI 当前能共存。
-- **尚未验证**：模块注册/加载、Region、Prism 导航、WPF-UI 菜单与 Prism 导航的选中态同步（M0-02d）；MediatR 12.4.1 与 Polly 8.9.1 在同一组合根注册和解析（M0-02e）。所有通过后，本 ADR 的验证门才算结束。
+- M0-02d 已通过：`SmokeModule : IModule` 由 `ConfigureModuleCatalog` 加入，`RegisterForNavigation` 注册两个视图，`OnInitialized` 首次导航成功；`ContentRegion` 实际 ActiveView 为 FirstPanel → SecondPanel → FirstPanel，三次回调 `Result=true`、`Error=none`，`Region.Views` 从 1 增到 2，同一 MainWindow 保持不变；Dark/Light 回归通过。未使用 WPF-UI 导航服务。
+- **尚未验证**：MediatR 12.4.1 与 Polly 8.9.1 在同一组合根注册和解析（M0-02e）。正式 UI 左栏菜单的选中态同步与返回策略属于 M0-05 的正式骨架任务，本 ADR 只验证 Prism 机制本身。M0-02e 通过后，本 ADR 的验证门才算结束。

@@ -135,3 +135,52 @@
 - `IGreetingService`、`MainWindowViewModel` 等只是临时烟测对象，不进入正式命名空间或项目。
 
 **下一微步骤 M0-02d**：在同一个临时工程注册一个最小 Prism 模块，把两个内容放入 Region 并用 Prism 导航切换，验证模块/Region/导航的协作；仍不接 MediatR 或 Polly。详见 [M0 手册](iterations/M0.md)。
+
+### M0-02d — Prism 模块、Region 与导航
+
+**这一步只回答：页面内容能不能不写死在主窗口里，而是由一个编译期已知的 Prism 模块注册、放进 Region，再由 Prism 导航切换？**
+
+本次仍不接 MediatR、Polly，正式解决方案仍为空；全部改动仍在仓库外临时工程 `%TEMP%\forgeline-m0-02a-wpf`。
+
+#### 怎么做的
+
+- 新增 `SmokeModule : IModule`。`App.ConfigureModuleCatalog(IModuleCatalog)` 用 `moduleCatalog.AddModule<SmokeModule>()` 把它加入模块目录。
+- 模块的 `RegisterTypes(IContainerRegistry)` 用 `RegisterForNavigation<FirstPanelView>("FirstPanel")`、`RegisterForNavigation<SecondPanelView>("SecondPanel")` 注册两个导航目标；`OnInitialized(IContainerProvider)` 解析 `IRegionManager` 并发起首次导航到 `FirstPanel`。没有在模块里直接 `new` 视图或窗口。
+- `MainWindow.xaml` 增加 `ContentControl prism:RegionManager.RegionName="ContentRegion"`，它是 Prism 的内容槽；两个按钮在代码后置中调用 `IRegionManager.RequestNavigate(ShellRegions.Content, target, callback)`，没有使用 WPF-UI 的导航服务。
+- 新增两个最小 `UserControl`：`FirstPanelView` 与 `SecondPanelView`，XAML 只用 WPF-UI 的主题刷子显示标题和说明；视图本身不依赖 MainWindow。
+- `NavigationProbe` 单例记录模块初始化和导航回调；Shell 导航后根据 `region.ActiveViews` 当前类型回写按钮主/次外观与状态文字。它就是这次烟测的诊断探针，不是正式产品组件。
+- `--smoke-regions` 烟测按 `FirstPanel → SecondPanel →（切换轻主题）→ FirstPanel` 走一遍，记录 Region.ActiveViews、NavigationResult、View 计数、容器对象一致性和主题背景，并保存四张截图。
+
+#### 关键结果
+
+| 项 | 结果 |
+|---|---|
+| Debug 构建 | 0 警告、0 错误 |
+| 模块初始化事件 | `module.OnInitialized`，随后首次导航 `target=FirstPanel; success=True; error=none` |
+| Region | `regionExists=True`，名称为 `ContentRegion`，由 `ContentControl` 的 Prism 附加属性创建 |
+| 实际 ActiveView | 初始 `FirstPanel` → 切到 `SecondPanel` → 切回 `FirstPanel` |
+| 导航回调 | 三次均为 `success=True; error=none` |
+| Region.Views 数量 | 初始 1 → 最终 2，两个视图在同一个 Region 中复用；窗口实例没有重建 |
+| 导航/DI 回归 | 界面 ViewModel 与 `IGreetingService` 仍和容器解析结果引用一致 |
+| 主题回归 | Dark `#FF202020` → Light `#FFFAFAFA`；四张 880×620 截图内容/文字/选中按钮状态可读 |
+| 普通启动 | 窗口可见、`Responding=True`、`WaitForInputIdle=True`，正常关闭退出码 0，无残留进程 |
+
+#### 本步要理解的概念
+
+1. **模块是有边界的注册单元**：`IModule.RegisterTypes` 声明“我提供哪些页面/服务”，`OnInitialized` 做该模块的初始化动作。模块不是另一个进程或另一个窗口；它只是让 Page/ViewModel/功能可以被独立添加。正式项目先采用随程序编译的模块，不做磁盘 DLL 扫描。
+2. **Region 是动态内容槽**：主窗口只声明一个 `ContentControl` 作为 `ContentRegion`，并不认识 FirstPanel/SecondPanel 的具体类型。谁放进去、何时换掉，由 Region/导航机制决定，所以 Shell 不需要随着每个页面修改。
+3. **Prism 导航是“目标名 → 已注册视图”的解析**：模块先在容器里登记导航目标，`RequestNavigate` 再按目标名创建/激活视图；`ActiveViews` 是验证“实际显示的是谁”的可靠来源。不能只看按钮文字或当前变量。
+4. **模块初始化和导航结果不是同一个概念**：`OnInitialized` 只代表模块被启动；是否导航成功还要看 `NavigationResult` 与实际 ActiveView。Prism 8 的带回调 `RequestNavigate` 返回 `void`（见下），不能把返回值当成功布尔值。
+5. **WPF-UI 仍然是外观层**：本次按钮用了 WPF-UI 外观，但切换内容只走 Prism；没有引入 WPF-UI 自己的导航服务，避免以后出现两套选中态/返回栈。
+
+#### 本步发现的 API 细节
+
+- 第一次构建时把 `IRegionManager.RequestNavigate(..., callback)` 当成会返回 `bool`，编译报 `CS0815`（不能把 void 赋给变量）；Prism 8.1.97 的该重载返回 `void`。改成在回调中记录 `NavigationResult.Result`/`Error`，并另外读取 `IRegion.ActiveViews` 验证实际结果。这比依赖返回值更可靠。
+
+#### 本步没有验证什么
+
+- 没验证 MediatR 12.4.1 的请求/处理器/管道注册与解析，也没验证 Polly 8.9.1。
+- 没验证正式导航服务抽象、左侧菜单、返回/前进日志、权限过滤或参数传递；这里只验证 Prism 模块/Region/导航基本链路。
+- 没验证正式 `ForgeLine.UI`、`ForgeLine.Desktop`、测试项目或发布。
+
+**下一微步骤 M0-02e**：在同一个组合根分别验证 MediatR 12.4.1 请求/处理器和 Polly 8.9.1 resilience pipeline；不引入业务、PLC 或外部服务。详见 [M0 手册](iterations/M0.md)。
