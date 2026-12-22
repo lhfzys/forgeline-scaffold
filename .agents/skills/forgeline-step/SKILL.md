@@ -43,6 +43,8 @@ description: Advance the ForgeLine scaffold by exactly one verified development 
 4. **怎么验证的**：命令结果或人工观察，不编造。
 5. **限制与下一步**：当前风险、未验收项和下一项小任务。
 
+同时把本步的摘要追加到 `docs/LEARNING_LOG.md`：做了什么、验证证据、应理解的概念和未验证边界，让另一台电脑或下一次会话也能恢复学习上下文。
+
 不要贴大段无关日志或源代码；引用改动文件与关键行即可。
 
 ## 5. 结束前让两台电脑都能接着做
