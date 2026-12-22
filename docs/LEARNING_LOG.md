@@ -720,3 +720,66 @@ Grid
 - 多显示器/混合 DPI 的窗口 bounds 恢复、单实例互斥、UI 非阻塞保存提示、日志目录不可写的完整降级，仍列为后续实现/未验证。
 
 **下一步 M0-06b**：创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`）与 `ForgeLine.Infrastructure.Tests`，实现只读基础配置 v1（默认值/严格校验/字段级错误/测试）；不接 Desktop、不写偏好、不添加日志包。详见 [M0 手册](iterations/M0.md)。
+
+### M0-06b — ForgeLine.Infrastructure 与只读基础配置 v1
+
+**这一步回答：怎样把 `config/forgeline.json` 读成一个可验证的强类型对象，并且让缺失文件、拼错字段、坏 JSON、权限失败都不会带崩应用？**
+
+本次只实现了**只读基础配置**；没有做用户偏好、文件原子写入、Serilog、全局异常边界或 Desktop 接线。
+
+#### 做了什么
+
+- 创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0` 类库，无任何项目/包引用、无 WPF/Prism）并加入 `ForgeLine.slnx`；锁文件为 `packages.lock.json`（无包）。
+- 新增 `Configuration/`：
+  - `AppLogLevel`：`Verbose`、`Debug`、`Information`、`Warning`、`Error`、`Fatal`（不引用 Serilog 类型）。
+  - `BaseConfiguration`：`SchemaVersion`、`Logging`、`Default`；`LoggingConfiguration.MinimumLevel` 默认 `Information`。
+  - `BaseConfigurationLoader.Load(string filePath)`：只读 `File.ReadAllBytes`，不接受写入目标，不创建目录/文件。
+  - `BaseConfigurationLoadResult`：`Value`、`Status`（`Loaded`/`Missing`/`Invalid`/`Unreadable`）、`Errors`、`HasErrors`、`UsedDefaults`。
+  - `ConfigurationError`：`FilePath`、`Code`、`Message`、`JsonPath`、`LineNumber`、`BytePositionInLine`（行/字节来自 JSON 解析异常，.NET 原始 0 起始值）。
+- 创建 `platform/tests/ForgeLine.Infrastructure.Tests`（`net10.0`，非 WPF）并加入解决方案：只引用 Infrastructure + 中央管理的测试包；新增 33 项测试。
+
+#### 解析与失败策略（已实现）
+
+| 输入情况 | 返回 |
+|---|---|
+| 文件缺失/父目录不存在 | `Missing` + `BaseConfiguration.Default`，`Errors` 为空；不创建文件 |
+| 合法 v1（`schemaVersion` 必需且为整数 1；`logging.minimumLevel` 可省略） | `Loaded` + 强类型值 |
+| 六大日志级别之一（精确大小写） | 映射到 `AppLogLevel` |
+| 根不是对象、`logging` 不是对象、`schemaVersion` 非整数/不是 1、级别未知/大小写错误 | `Invalid` + 整份默认值；错误定位 `$.schemaVersion` 或 `$.logging.minimumLevel` 等 JSON 路径 |
+| 未知字段（顶层/`logging`）、重复字段 | `Invalid` + 默认值，定位到对应 `JsonPath`；未知特殊字段名用 `$['bad-name']` |
+| JSON 语法错误、尾随逗号/注释 | `Invalid` + 默认值，`InvalidJson` 带 `LineNumber`/`BytePositionInLine` |
+| UTF-8 BOM | `Invalid` + 默认值，`Utf8BomNotAllowed`（`$`），要求另存为无 BOM |
+| 文件不可读（权限/IO/以目录路径模拟） | `Unreadable` + 默认值，`ReadFailed`，不抛异常 |
+| 空/空白路径 | 调用方 bug：`ArgumentException`（不是用户配置错误） |
+
+校验按整份文件处理：只要有一个错误，**不会部分采用**已经读到的合法字段；`Value` 总是默认值。解析不修改原文件。严格规则是 ADR-0006 的 v1 选择，实际字段/错误码与使用方式见 [CONFIG.md](conventions/CONFIG.md)。
+
+#### 验证结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 新增测试 | `ForgeLine.Infrastructure.Tests`：Debug 33/33 通过，Release 33/33 通过 |
+| 既有测试 | `ForgeLine.UI.Tests`：Debug/Release 15/15 通过；合计 48 项 |
+| 构建 | Debug、Release 整个解决方案 0 警告 0 错误；新项目输出在 `artifacts/bin/ForgeLine.Infrastructure/{debug,release}`、`artifacts/bin/ForgeLine.Infrastructure.Tests/...` |
+| 锁文件/还原 | `CI=true dotnet restore ForgeLine.slnx --locked-mode` 通过；Infrastructure 锁文件无包、无项目引用 |
+| 依赖检查 | `dotnet list ... reference/package --include-transitive`：Infrastructure 无项目/包引用，Tests 仅引用 Infrastructure + 三个测试包；Desktop 此时仍未引用 Infrastructure；项目内无 `bin/`、`obj/` |
+| 测试覆盖 | 默认值、缺失文件不落文件、schemaVersion 存在/缺失/类型/版本、六种级别、空 logging、未知/重复字段、根/字段类型错误、大小写、BOM、尾随逗号、损坏 JSON 位置、特殊字段路径、多错误聚合、不可读路径和空路径 |
+| CUA/运行 | 本步不改 Desktop/UI/交互，未重做 CUA；M0-05b 的运行结果仍为最新交互证据 |
+
+#### 本步要理解的概念
+
+1. **配置是可验证输入，不是全局可变对象**：`BaseConfiguration.Default` 与加载结果都是不可变 record；解析器不修改环境/文件。得到的 `Value` 在任何情况下都能安全使用，错误通过 `Errors` 显式交给宿主决定怎么记日志/提示。
+2. **默认回退是整份，不是逐字段拼凑**：如果 `schemaVersion` 错了或出现 `typo`，即使 `minimumLevel` 本身合法，也全部回到默认值。这样不会出现“一半新配置、一半默认”的隐蔽状态；字段定位信息同时保留给 Host/日志。
+3. **`JsonPath` 比异常字符串更适合自动化/支持**：测试直接断言 `$.logging.minimumLevel`、`$.logging.console`、`$['bad-name']`，以后 UI/日志可以用一致的 JSON 路径指向坏字段，而不是靠找异常文本。
+4. **严格 JSON 是有意的**：拒绝 BOM、注释、尾随逗号、重复键、未知字段/错误大小写，能尽早暴露手写配置的问题；代价是用户需要用 UTF-8 无 BOM 保存并精确拼写。变更 schema 必须升版本并改测试。
+5. **IO 失败不逃成未处理异常**：无法读文件用 `Unreadable` 返回而不是抛，Host 以后可记录并继续用默认值；空路径是编程错误，用 `ArgumentException` 区分，不能和用户数据错误混在一起。
+6. **依赖方向是实际构建验证的**：Infrastructure 当前纯 `net10.0`、零项目/零 NuGet 引用；测试项目有 ProjectReference + 测试包，测试包不会进入生产输出。M0-06c 加 Serilog 前，它仍保持干净边界。
+
+#### 本步没有验证/未包含什么
+
+- 未创建/复制 `config/forgeline.json` 模板到输出；未提供默认路径 helper，未在 Desktop 启动时加载，未接 Host；Desktop 依赖与行为不变。
+- 未实现用户偏好、窗口/主题恢复、原子保存、损坏文件备份或关闭保存。
+- 未加入 Serilog/Serilog.Sinks.File（仍在中央包管理之外），未写日志文件，无全局异常边界，也没有日志级别与 Serilog 的运行时映射验证。
+- 未做配置热重载/文件监视、schema 迁移、超大文件/畸形深度攻击、非 Windows 平台或本地化错误文案；没有 UI 配置页。
+
+**下一步 M0-06c**：加入并实际验证 Serilog 4.4.2 + Serilog.Sinks.File 8.0.0（中央包管理/锁文件/构建），实现最小结构化文件日志初始化、由基础配置驱动的日志级别、全局异常边界和降级测试；不接 Desktop 主题/窗口偏好。详见 [M0 手册](iterations/M0.md)。

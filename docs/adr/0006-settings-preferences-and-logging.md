@@ -151,3 +151,12 @@ T0 进程启动
 4. 为 JSON 校验路径、未知字段/版本、原子失败保留旧文件、损坏文件备份、主题/窗口失败回退、日志降级等补 `ForgeLine.Infrastructure.Tests`（测试项目在首个实现微步骤创建）。
 
 **仍未验证（本步）**：Serilog 包未加入/还原/编译；Infrastructure 项目、配置/偏好存储、原子写、日志/异常边界、首屏前主题/窗口应用、多显示器/DPI、单实例并发均尚未实现或测试。本 ADR 是边界决定，不是这些能力的完成证据。
+
+## 实现进度
+
+### M0-06b — 基础配置 v1 已实现（2026-12-22）
+
+- 已创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`，无项目/包引用）与 `ForgeLine.Infrastructure.Tests`；`BaseConfigurationLoader.Load(filePath)` 只读解析 v1 并返回 `BaseConfigurationLoadResult`（`Loaded`/`Missing`/`Invalid`/`Unreadable` + 默认值 + `ConfigurationError` 列表）。
+- 严格校验补充：UTF-8 BOM 拒绝、重复字段拒绝、JSON 注释/尾随逗号拒绝；错误带 `JsonPath`，语法错误带行/字节位置；读取/解析问题不抛异常。实现细节见 [CONFIG.md](../conventions/CONFIG.md)。
+- 验证：Debug/Release 测试 Infrastructure 33 项 + UI 15 项全部通过；Debug/Release 构建 0 警告 0 错误；`CI=true dotnet restore --locked-mode` 通过。尚未接 Desktop、未写用户偏好、未加 Serilog、未做日志/异常边界。
+- 本 ADR 中剩余的 M0-06c/06d 未验证项仍然有效。

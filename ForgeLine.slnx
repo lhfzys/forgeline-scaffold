@@ -3,7 +3,11 @@
   <Folder Name="/platform/hosts/">
     <Project Path="platform/hosts/ForgeLine.Desktop/ForgeLine.Desktop.csproj" />
   </Folder>
+  <Folder Name="/platform/infra/">
+    <Project Path="platform/infra/ForgeLine.Infrastructure/ForgeLine.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/platform/tests/">
+    <Project Path="platform/tests/ForgeLine.Infrastructure.Tests/ForgeLine.Infrastructure.Tests.csproj" />
     <Project Path="platform/tests/ForgeLine.UI.Tests/ForgeLine.UI.Tests.csproj" />
   </Folder>
   <Folder Name="/platform/ui/">

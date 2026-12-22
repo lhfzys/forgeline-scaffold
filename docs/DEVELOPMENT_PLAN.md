@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。M0-06a 已完成；下一微步骤：**M0-06b 创建 `ForgeLine.Infrastructure` 并实现只读基础配置 v1 的模型、校验与测试**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)，配置/偏好/日志边界见 [ADR-0006](adr/0006-settings-preferences-and-logging.md)。
+> 最后更新：2026-12-22。M0-06b 已完成；下一微步骤：**M0-06c 加入并验证 Serilog 文件日志、配置日志级别与全局异常边界**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)，配置/偏好/日志边界见 [ADR-0006](adr/0006-settings-preferences-and-logging.md)，基础配置实现规则见 [CONFIG.md](conventions/CONFIG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -44,7 +44,7 @@
 
 | 里程碑 | 目标 | 状态 |
 |---|---|---|
-| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` M0-03/04/05 已完成、M0-06a 已完成，下一步 M0-06b |
+| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` M0-03/04/05 已完成、M0-06b 已完成，下一步 M0-06c |
 | M1 数据闭环 | 假通道、连接监督、1512 读、点表/采集/质量、无重试写、诊断 | `[ ]` |
 | M2 可复用界面 | 截图风格仪表盘、独立 UI 组件、设备中心、模块模板、启动回归 | `[ ]` |
 | M3 交付 v0.1 | 发布脚本/包、CI、许可清单、文档、tag | `[ ]` |
@@ -63,7 +63,7 @@
 | M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[x]` 03a/03b/03c 全部通过，Desktop 启停已实测 |
 | M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[x]` 04a/04b 已完成：深/浅色板 + 运行时主题切换 |
 | M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[x]` 05a/05b 已完成：静态 Shell + 两页经唯一 Prism 导航切换 |
-| M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[~]` M0-06a ADR 已通过，下一步 06b |
+| M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[~]` M0-06a/06b 已完成，下一步 06c |
 | M0-07 | 启动计时与首轮基线 | 记录 T0/T1/T2 和分段耗时；在目标机器 Release 条件测 ≥10 次；记录 p50/p95，校准预算 ADR；无 PLC 时也测。 | M0-05、M0-06 | `[ ]` |
 | M0-08 | CI 与里程碑收口 | Windows CI 还原/构建/测试；README、启动/主题规范；复盘并更新 M1 估算；打 M0 检查点。 | M0-02～M0-07 | `[ ]` |
 
@@ -133,8 +133,8 @@ M0-05 当前验收闭合，无需额外 M0-05c。
 ### M0-06 微步骤
 
 1. `[x]` `M0-06a` 配置、偏好与日志边界 ADR——2026-12-22 已通过（文档决策，不是实现验收）：[ADR-0006](adr/0006-settings-preferences-and-logging.md) Accepted，确定 `ForgeLine.Infrastructure` 归属与依赖、只读基础配置 `config/forgeline.json` 与用户偏好 `%LOCALAPPDATA%\ForgeLine\preferences.json` 的分离、v1 schema/严格校验/结果对象、同目录临时文件 + `File.Replace` 原子保存与损坏文件备份策略、全局异常边界、首屏顺序。日志选型待 M0-06c 实测：Serilog 4.4.2 + Serilog.Sinks.File 8.0.0 已查 NuGet 元数据（Apache-2.0、net10.0 目标、后者依赖前者），本步未新增包/代码、未还原。
-2. `[ ]` `M0-06b` **下一步**：创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`，无 WPF/Prism）与 `ForgeLine.Infrastructure.Tests`，实现基础配置 v1 的只读加载、默认值、严格校验、字段级错误与测试；不接 Desktop，不写偏好，不添加日志包。
-3. `[ ]` `M0-06c`：加入 Serilog/Sinks.File 并实际构建锁文件验证；实现文件日志初始化、基础配置日志级别、全局异常边界与测试/降级验证。
+2. `[x]` `M0-06b` 基础设施与基础配置 v1——2026-12-22 已通过：创建 `platform/infra/ForgeLine.Infrastructure`（net10.0、无项目/包引用、无 WPF/Prism）与 `ForgeLine.Infrastructure.Tests`（显式引用 Infrastructure + 现有测试包，无 WPF）。新增 `BaseConfigurationLoader.Load(filePath)` 只读加载、v1 schema（`schemaVersion` + 可选 `logging.minimumLevel`）、默认值、严格校验（未知/重复字段、大小写、版本/类型/根类型、BOM、尾随逗号/损坏 JSON）、`ConfigurationError`（FilePath/Code/Message/JsonPath/LineNumber/BytePositionInLine）与 `Loaded`/`Missing`/`Invalid`/`Unreadable` 状态；无效整份回退默认，不创建/修改文件，无写 API。33 项新测试 Debug/Release 全通过（总 48 项）；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。尚未接 Desktop、未写偏好、未加日志包。详见 [CONFIG.md](conventions/CONFIG.md) 与 [学习记录](LEARNING_LOG.md)。
+3. `[ ]` `M0-06c` **下一步**：加入 Serilog/Sinks.File 并实际构建锁文件验证；实现文件日志初始化、基础配置日志级别、全局异常边界与测试/降级验证；不接 Desktop 主题/窗口偏好。
 4. `[ ]` `M0-06d`：偏好 v1 存储/原子保存/损坏备份；Host 在首屏前应用主题与窗口偏好、关窗保存；真实 CUA 验证重启保持与失败回退。
 
 M0-07 启动基线、M0-08 CI 收口临近再拆。
@@ -193,3 +193,4 @@ M0-07 启动基线、M0-08 CI 收口临近再拆。
 | 2026-12-22 | M0-05a Shell 静态布局、可拖动标题栏与窗口控制 | Desktop 主窗口改为真正的 Shell 静态布局：WPF-UI `FluentWindow` + `ExtendsContentIntoTitleBar=True` + `ui:TitleBar`（ShowMinimize/Maximize/Close），左侧 `NavigationView` 固定 Overview/Device center 两项（static、禁输入），页头、空 `ContentControl` Region `ContentRegion`（Prism adapter 要求 Content 为空）、独立占位覆盖层、底部主题入口。CUA 验证 TitleBar 三按钮：最大化到 1920×1040、还原 1280×800、最小化、关闭；主题 Dark↔Light 正常。`WM_NCHITTEST` 探查标题栏返回 2/HTCAPTION，按钮区域返回 9/20；CUA 无系统输入，后台定向 drag 不移动窗口，真实鼠标拖动仍需手测。首次启动因 Region Content 非空崩溃，已通过分离占位层修复。Debug/Release 构建 0 警告 0 错误，15 项测试通过。 | 通过；下一步 M0-05b |
 | 2026-12-22 | M0-05b 两个占位页、单一 Prism 导航与选中态回写 | 新增 `Navigation/NavigationRoutes.cs`、`Views/OverviewView.xaml`、`Views/DeviceCenterView.xaml`；`RegisterTypes` 显式 `RegisterForNavigation` 两个视图。菜单项从静态 `IsActive=True` 改为 `Command="{Binding NavigateCommand}"` + 路由常量，`TargetPageType` 保持 null，WPF-UI 因此不调用自己的导航；VM 注入 `IRegionManager`，通过 `RequestNavigate(ContentRegion, route, callback)`，按 `NavigationResult.Result == true` 更新当前路由、页头文案、`IsOverviewActive`/`IsDeviceCenterActive` 与 `IsContentPlaceholderVisible`。启动后在 Window Loaded 的 ContextIdle 发起 Overview 初始导航；`ContentPlaceholder` 改由布尔可见性绑定，首次成功后隐藏。CUA 实测初始 Overview→Device center→Overview，视图/页头/高亮一致，重复激活当前项不叠加，主题切换保持路由，关闭无残留进程。Debug/Release 0 警告 0 错误，15 项测试与锁定还原通过。 | 通过；M0-05 完成；下一步 M0-06a |
 | 2026-12-22 | M0-06a 配置、偏好与日志边界 ADR | 新增 [ADR-0006](adr/0006-settings-preferences-and-logging.md) 并更新 ADR 索引。决定创建 `platform/infra/ForgeLine.Infrastructure`（net10.0、无 WPF/Prism）；只读基础配置位于 `<AppContext.BaseDirectory>/config/forgeline.json`（v1 仅 `schemaVersion` + `logging.minimumLevel`），用户偏好在 `%LOCALAPPDATA%\ForgeLine\preferences.json`（v1：theme `Dark/Light` + normal window bounds/state）；两处 JSON 用内置 System.Text.Json，严格校验、字段级错误、无效回退默认、未知版本不覆盖；偏好同目录临时文件 + `File.Replace` 原子保存，损坏 v1 备份后再写；日志选 Serilog 4.4.2 + Serilog.Sinks.File 8.0.0（NuGet 元数据已查为 Apache-2.0、net10.0 目标、后者依赖前者；尚未加入/还原/构建），文件日志 JSON Lines、每日/10 MiB 滚动、保留 14 文件；定义 Dispatcher/AppDomain/UnobservedTask 全局异常边界与首屏顺序。本步仅文档，无代码/包改动；链接与 diff 检查通过。 | 通过（决策验收，不是实现验收）；下一步 M0-06b |
+| 2026-12-22 | M0-06b Infrastructure 与只读基础配置 v1 | 新增 `platform/infra/ForgeLine.Infrastructure`（net10.0、无项目/包引用、无 WPF/Prism）与 `platform/tests/ForgeLine.Infrastructure.Tests`，加入 `ForgeLine.slnx` 并生成锁文件（Infrastructure 无 NuGet 包）。`BaseConfigurationLoader.Load(filePath)` 只读解析基础配置 v1（schemaVersion=1 + logging.minimumLevel 默认 Information，允许 Verbose…Fatal 六级别）；`BaseConfigurationLoadResult` 返回 Loaded/Missing/Invalid/Unreadable + 默认值 + 字段级 `ConfigurationError`（FilePath/Code/Message/JsonPath/LineNumber/BytePositionInLine）；无效整份回退默认值，不创建/修改文件。严格拒绝未知/重复字段、大小写错误、错误类型/版本/根类型、UTF-8 BOM、注释/尾随逗号/损坏 JSON；IO 失败返回 Unreadable 不抛。新增 33 项测试全部通过（Debug/Release，与原 UI 15 项合计 48）；Debug/Release 构建 0 警告 0 错误；`CI=true --locked-mode` 通过；无本地 bin/obj。未接 Desktop、未写偏好、未加日志包。 | 通过；下一步 M0-06c |
