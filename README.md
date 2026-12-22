@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-05a 已完成。** `ForgeLine.UI` 包含 30 个语义 brush token 的深/浅色板、15 项键一致/对比度测试与 `ThemeService`；`ForgeLine.Desktop` 现在是带 WPF-UI `TitleBar` 的 Shell 静态布局：标题栏已具备原生拖拽命中区（`HTCAPTION`），最小化/最大化/关闭按钮已实测，含左侧静态菜单、页头、空 `ContentRegion` 宿主与占位层、底部主题入口，默认深色并可运行时切浅色。菜单仍不可点击，页面导航在下一步 M0-05b 接入；实际鼠标拖动待手测确认。
+**M0-05 已完成。** `ForgeLine.UI` 包含 30 个语义 brush token 的深/浅色板、15 项键一致/对比度测试与 `ThemeService`；`ForgeLine.Desktop` 是带 WPF-UI `TitleBar` 的 Shell：标题栏有原生拖拽命中区（`HTCAPTION`）与已实测的最小化/最大化/关闭按钮；菜单、页头、主题入口正常，`ContentRegion` 由唯一 Prism 导航承载 `OverviewView` / `DeviceCenterView` 两个占位页，选中态和页头只随导航成功结果更新。默认深色并可运行时切浅色。尚无业务、配置/日志/偏好或 PLC 连接；下一步 M0-06a 确定配置/偏好/日志边界。
 
 ## 先读哪些文档
 
@@ -65,4 +65,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.UI.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 15 项）。当前 Desktop 是带窗口控制与主题切换入口的静态 Shell；页面导航、正式测试与 CI 后续继续补齐。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.UI.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 15 项色板检查；导航/窗口由人工 CUA 运行验证，自动化窗口测试尚未建立）。当前 Desktop 已有可导航的两页占位 Shell；配置/日志/偏好、正式测试与 CI 后续继续补齐。

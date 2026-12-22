@@ -598,3 +598,73 @@ Grid
 - 真实鼠标拖动未由自动化验收，需手测确认标题栏空白处可拖动、窗口按钮行为与各 Windows 版本一致。
 
 **下一步 M0-05b**：创建并显式注册 Overview / Device center 两个占位视图与 Prism 路由；启用菜单，以菜单选择发出唯一 Prism 导航请求，按导航结果回写选中态，并在首次成功导航时隐藏/移除 `ContentPlaceholder`。不启用 WPF-UI 内置导航。
+
+### M0-05b — 两个占位页、单一 Prism 导航与菜单选中态回写
+
+**这一步回答：WPF-UI 的菜单外观怎样只表达“用户想去哪里”，而页面内容、页头和选中态最终都由同一个 Prism Region/导航结果决定？**
+
+#### 做了什么
+
+- 新增 `Views/OverviewView.xaml`、`Views/DeviceCenterView.xaml`（均为 `UserControl`，静态占位内容，全部用 `ForgeLine.Brush.*` token，无业务数据/设备连接），并在 [App.xaml.cs](../platform/hosts/ForgeLine.Desktop/App.xaml.cs) 显式 `RegisterForNavigation` 到 `Overview` / `DeviceCenter` 两条路由。
+- 新增 [NavigationRoutes.cs](../platform/hosts/ForgeLine.Desktop/Navigation/NavigationRoutes.cs)：`ContentRegion = "ContentRegion"`、`Overview = "Overview"`、`DeviceCenter = "DeviceCenter"`，避免 XAML/VM/注册处各写一个字符串。
+- [MainWindowViewModel.cs](../platform/hosts/ForgeLine.Desktop/ViewModels/MainWindowViewModel.cs) 注入 `IRegionManager`，新增 `NavigateCommand`、`InitializeNavigation`、`IsOverviewActive`、`IsDeviceCenterActive`、`IsContentPlaceholderVisible` 与随路由变化的 `PageTitle`/`PageSubtitle`。
+- [MainWindow.xaml](../platform/hosts/ForgeLine.Desktop/Views/MainWindow.xaml)：
+  - `NavigationViewItem` 移除旧的 `IsHitTestVisible=False` 与静态 `IsActive=True`；
+  - 两项绑定 `Command="{Binding NavigateCommand}"` + 路由常量，`IsActive` 单项绑定到由 `_currentRoute` 导出的属性；
+  - **不设置 `TargetPageType`**，不启用 WPF-UI 自带导航服务；
+  - `ContentPlaceholder` 的 `Visibility` 绑定 `IsContentPlaceholderVisible`（`BooleanToVisibilityConverter`）。
+- [MainWindow.xaml.cs](../platform/hosts/ForgeLine.Desktop/Views/MainWindow.xaml.cs) 在 `Loaded` 时通过 `Dispatcher.BeginInvoke(..., DispatcherPriority.ContextIdle)` 触发 `InitializeNavigation()`，默认路由 `Overview`；先让 Prism 完成 `ContentRegion` 创建，再发起首次导航。
+
+#### 导航流程
+
+```text
+菜单点击（ButtonBase.Command）
+  → MainWindowViewModel.NavigateCommand(route)
+  → IRegionManager.RequestNavigate("ContentRegion", route, callback)
+  → Prism 在 SingleActiveRegion 中替换 ContentControl 内容
+  → 回调检查 NavigationResult.Result == true
+       ├─ 是：_currentRoute = route；更新页头；IsActive*=true；隐藏占位；通知属性
+       └─ 否：不更新当前路由/选中态/占位
+```
+
+`NavigationViewItem.IsActive` 是 DP，绑定 `Mode=OneWay` 从 VM 推向菜单外观；它不是选中态来源。再次激活当前路由时 VM 守卫直接返回，不重复导航。
+
+#### 实际踩到的 API 事实
+
+- Prism 8.1.97 的 `NavigationResult` **没有 `Success` 属性**：实际是 `bool? Result`、`Exception? Error`、`NavigationContext Context`。第一次编译因 `result.Success` 报 CS1061，改为 `result.Result == true`。
+- WPF-UI 4.3.0 `NavigationViewItem.OnClick` 只有在 `TargetPageType != null` 时才调用 `NavigationView.OnNavigationViewItemClick`（也就是它自己的 `NavigateInternal`）；`TargetPageType` 为 null 时仍执行基类的 `ButtonBase.OnClick`，所以只绑定普通 `Command` 就能安全地只触发 Prism。**不要为了“能点击”而设置 `TargetPageType`**，那会启动第二套 WPF-UI 导航。
+- 初始导航不能简单塞进 VM 构造函数：窗口/Loaded 更晚；使用 `Loaded` + `DispatcherPriority.ContextIdle` 后，Region 已创建，首次 `RequestNavigate` 成功。
+- CUA 在此环境（`systemInput=false`）对 NavigationViewItem 的坐标点击只让它获得键盘焦点，没有触发 `Click`；接下来按 **Enter** 激活了同一个 `ButtonBase.Command`，导航完全正常。因此键盘激活已验证；真实鼠标点击仍需手测，不能把“焦点变了”当作“点击已通过”。
+
+#### 实测结果（最终构建）
+
+| 验证 | 实际结果 |
+|---|---|
+| 启动初始导航 | 启动后无需点击即显示 `OverviewView`；页头 `Operations overview`，说明为 “Overview placeholder…”，`route: Overview` 标记可见；“Preparing content region” 占位文本不在可访问树中，说明占位已隐藏 |
+| Device center（CUA 焦点 + Enter） | 视图文本/图标/说明换成 DeviceCenterView，页头变 `Device center`，说明变 “Device center placeholder…”，Overview 高亮消失、Device center 高亮出现 |
+| 重复激活当前项 | 再次 Enter 后 `route: DeviceCenter` 文本计数仍为 1，无叠加视图 |
+| Light 主题下保持 | 调用主题按钮切到 Light 后，当前页仍是 Device center、菜单高亮仍正确；所有自绘文字/背景/WPF-UI 控件可变浅 |
+| 切回 Overview | 激活 Overview 后只显示 `route: Overview`（device view count=0），页头/说明/高亮恢复，确认 SingleActiveRegion 替换而不是叠放 |
+| 关闭/残留 | CUA 调 TitleBarCloseButton 后窗口列表为空，PowerShell 检查无 ForgeLine.Desktop 进程 |
+| 构建/测试 | Debug、Release 整个解决方案 0 警告 0 错误；15 项色板测试通过；`CI=true dotnet restore --locked-mode` 通过；未新增包 |
+
+#### 关于用户看到的蓝色外发光
+
+用户反馈“选中窗口时有蓝色外发光很好看”。代码检查确认仓库没有 `DropShadowEffect`/`BlurEffect`/自绘阴影；这是 **Windows 11 DWM 给活动窗口绘制的系统强调色边框**，不是 ForgeLine 的视觉实现，也不是主题 token。它随系统主题色/个性化设置和 Windows 版本变化，所以不能当作可移植的设计资产。若以后想由应用控制边框颜色，需要评估 `DwmSetWindowAttribute`（Win11 边框色属性）或自绘方案并立 ADR；当前没有为它加代码。
+
+#### 本步要理解的概念
+
+1. **菜单只是输入，不是导航状态的所有者**：WPF-UI `NavigationViewItem` 可像按钮一样绑定 Command；只要不设 `TargetPageType`，它的内建导航不会启动。选中高亮 `IsActive` 由 VM 的当前路由派生，只在 Prism 导航成功后变化，因此不会先高亮失败目标或出现两套状态。
+2. **Region 是内容槽，SingleActiveRegion 负责替换**：两个视图注册为导航视图后，`RequestNavigate` 在 ContentControl 的 Region 中激活目标；我们不再手动 new 页面/清空旧内容。占位是独立的、可隐藏的覆盖层，不属于 Region。
+3. **导航成功要看 Prism 的返回值约定**：8.1.97 的 `NavigationResult.Result` 是 `bool?`，没有 `Success`；判断 `== true`，不要用 null 当成功。
+4. **初始化顺序是 UI 组合的一部分**：Loaded 比构造函数晚；Region 由 Prism 在 Shell/窗口初始化期间创建，所以首次导航用 ContextIdle 调度，不能假设在 VM 构造函数里 Region 已经能接收导航。
+5. **自动化的“点击”要核实语义**：坐标 click 使菜单项获得焦点不等于它执行了 Click。我们用 Enter 激活同一 Command 验证了导航逻辑；真实鼠标事件路径（以及真实鼠标拖动）仍作为手测边界列出，而不是把不完整的自动化当通过。
+
+#### 本步没有验证/未包含
+
+- 真实鼠标点击菜单（键盘 Enter 已验证同一 Command；CUA 后台 click 仅聚焦）以及真实鼠标拖动窗口仍需手工确认。
+- 导航失败时没有用户可见错误/日志 UI；当前失败会保持旧路由和选中态、占位不清除，且没有日志落盘（M0-06 再建）。
+- 没有返回/前进 UI 或导航历史界面、没有缓存/面包屑；没有启用 WPF-UI 内置导航或第二套返回栈。
+- 没有主题/窗口偏好持久化、业务数据/图表、设备连接或正式自动化窗口测试。
+
+**下一步 M0-06a**：先落盘配置、用户偏好与日志的最小边界 ADR（文件位置/格式、归属项目、只读配置与可写偏好分离、校验与原子保存、日志/全局异常边界），再拆实现微步骤。详见 [M0 手册](iterations/M0.md)。

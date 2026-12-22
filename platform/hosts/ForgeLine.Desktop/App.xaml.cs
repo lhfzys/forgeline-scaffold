@@ -1,4 +1,5 @@
 using System.Windows;
+using ForgeLine.Desktop.Navigation;
 using ForgeLine.Desktop.ViewModels;
 using ForgeLine.Desktop.Views;
 using ForgeLine.UI.Theming;
@@ -19,5 +20,7 @@ public partial class App : PrismApplication
         containerRegistry.RegisterInstance(new ThemeService(Resources));
         containerRegistry.RegisterSingleton<MainWindowViewModel>();
         containerRegistry.RegisterSingleton<MainWindow>();
+        containerRegistry.RegisterForNavigation<OverviewView>(NavigationRoutes.Overview);
+        containerRegistry.RegisterForNavigation<DeviceCenterView>(NavigationRoutes.DeviceCenter);
     }
 }

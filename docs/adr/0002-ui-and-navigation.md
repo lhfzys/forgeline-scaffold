@@ -25,6 +25,8 @@ WPF-UI 4.3.0 包目标包含 `net10.0-windows7.0`；Prism 8.1.97 的 .NET 10 实
 
 2026-12-22 M0-04b 实现：`ForgeLine.UI.Theming.ThemeService` 同时协调 WPF-UI 基础主题（`ApplicationThemeManager.Apply(..., WindowBackdropType.None, true)`）与 `Palette.Dark/Light.xaml` 的字典替换；它位于 UI 库，不依赖 Prism。宿主的 App.xaml 默认合并 WPF-UI Dark 主题/控件字典 + `Palette.Dark`，启动即为深色；唯一主题切换入口是宿主持有的 `ThemeService` 单例，ViewModel 通过命令调用。CUA 实测同一窗口 Dark→Light→Dark，WPF-UI 控件与自有语义刷子同步变化。此验证不含偏好持久化、跟随系统或正式 Shell。
 
+2026-12-22 M0-05b 实现：`NavigationViewItem` 仅作菜单外观——不设 `TargetPageType`，用 `Command` 向 `MainWindowViewModel` 请求 Prism `IRegionManager.RequestNavigate("ContentRegion", route, callback)`；WPF-UI 不会调用自己的 `NavigateInternal`。`IsActive` 单向绑定到由当前路由导出的属性，且当前路由只在 `NavigationResult.Result == true` 后更新；首次导航成功隐藏静态占位。`OverviewView`/`DeviceCenterView` 显式 `RegisterForNavigation`，初始 `Overview` 在窗口 Loaded/ContextIdle 时导航。CUA 验证两页切换与高亮同步，重复激活不叠加；没有返回栈 UI 或 WPF-UI 导航服务。
+
 ## 后果
 
 - 避免双路由/双选中态/双返回栈；WPF-UI 升级的导航 API 变化不会破坏页面导航。

@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-05a 已完成；下一步 M0-05b 创建 Overview / Device center 两个占位页并接入唯一 Prism 导航与菜单选中态**。Desktop 已有静态 Shell 骨架：WPF-UI `FluentWindow` + `ui:TitleBar`（原生拖拽命中区、最小化/最大化/关闭按钮）、左侧静态 `NavigationView`、页头、空的 `ContentRegion` 宿主与占位覆盖层、主题入口；默认深色且可运行时切换。尚无页面导航或业务。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-05 已完成；下一步 M0-06a 配置、用户偏好与日志的最小边界 ADR**。Desktop 已有 WPF-UI `FluentWindow` + `ui:TitleBar`（原生拖拽命中区、三窗口按钮）、左侧 `NavigationView`、页头、`ContentRegion` 与两个占位页；菜单 Command 请求唯一 Prism 导航，导航成功后才更新选中态；默认深色且可运行时切换。尚无业务、配置/日志/偏好或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -68,6 +68,7 @@ templates/                              模块模板；M2 验证后再固化
 - UI 只通过 `ForgeLine.Brush.*` 语义主题资源取色，不在页面硬编码颜色；背景/文字等前景优先显式使用 `DynamicResource` 主题刷子（M0-02b 实测 `ui:TextBlock` 的 Secondary/Tertiary 快捷外观在切换后未刷新，不能只依赖它）；状态同时用文字/图标表达，不只靠颜色。色板键/值/对比度规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，改 token 必须同时改深/浅字典与测试。
 - 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。主题偏好持久化/跟随系统尚未实现，属于 M0-06/后续。
 - Shell 的 WPF-UI `FluentWindow` 必须保留 `ExtendsContentIntoTitleBar="True"` 与带 `ShowMinimize/ShowMaximize/ShowClose` 的 `ui:TitleBar`（M0-05a 已验证）；没有它就没有窗口按钮和可拖动的标题栏命中区。Prism 的 `ContentControlRegionAdapter` 要求 Region 宿主的 `Content` 初始为空：`ContentRegionHost` 保持空，静态占位放独立覆盖层（详见 [SHELL.md](docs/conventions/SHELL.md)）。
+- WPF-UI `NavigationViewItem` 只做菜单外观：**不设置 `TargetPageType`**（否则 WPF-UI 会调用自带 `NavigateInternal`），通过 `Command` 发起 Prism `RequestNavigate`；菜单 `IsActive` 只由 Prism 导航成功结果（`NavigationResult.Result == true`）回写，不能在点击时先行改变选中态。首次成功导航后隐藏 `ContentPlaceholder`；同一路由重复激活不重复导航。当前没有返回/前进 UI 或 WPF-UI 导航服务。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -101,7 +102,7 @@ templates/                              模块模板；M2 验证后再固化
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-05b：创建并注册 Overview / Device center 两个占位视图，启用静态菜单，通过唯一 Prism 导航切换 `ContentRegion` 并按导航结果回写选中态**；不启用 WPF-UI 内置导航，不保留双路由/双返回栈；导航后隐藏或移除静态占位覆盖层。
+- 下一步是开发计划中的 **M0-06a：先落盘配置、用户主题/窗口偏好与日志的最小边界 ADR**（文件位置/格式、归属项目、只读配置与可写偏好的分离、校验错误与原子保存策略、日志/全局异常边界、首屏顺序）；先决定边界，再拆实现步骤；不要提前选未验证的日志库或把配置写进 UI/UI 库。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

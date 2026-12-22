@@ -7,7 +7,7 @@
 - [BUILD.md](BUILD.md)：构建属性、中央包管理、锁文件、警告与包升级约定（M0-03a）。
 - [DEPENDENCIES.md](DEPENDENCIES.md)：当前项目依赖图、允许/禁止的引用与检查命令（M0-03c）。
 - [UI_THEME.md](UI_THEME.md)：语义颜色 token、深浅色板、对比度门槛与资源键测试规则（M0-04a）。
-- [SHELL.md](SHELL.md)：Shell 布局、窗口标题栏/控制按钮、静态菜单与 Prism Region 的边界（M0-05a）。
+- [SHELL.md](SHELL.md)：Shell 布局、窗口标题栏/控制按钮、单一 Prism 导航、菜单选中态回写与 Region 边界（M0-05）。
 
 计划在相关任务中增加的规范：
 

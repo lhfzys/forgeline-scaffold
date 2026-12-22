@@ -1,33 +1,54 @@
+using ForgeLine.Desktop.Navigation;
 using ForgeLine.UI.Theming;
 using Prism.Commands;
 using Prism.Mvvm;
+using Prism.Regions;
 
 namespace ForgeLine.Desktop.ViewModels;
 
 public sealed class MainWindowViewModel : BindableBase
 {
     private readonly ThemeService _themeService;
+    private readonly IRegionManager _regionManager;
+    private string? _currentRoute;
+    private bool _isContentPlaceholderVisible = true;
 
-    public MainWindowViewModel(ThemeService themeService)
+    public MainWindowViewModel(ThemeService themeService, IRegionManager regionManager)
     {
         _themeService = themeService;
+        _regionManager = regionManager;
         ToggleThemeCommand = new DelegateCommand(ToggleTheme);
+        NavigateCommand = new DelegateCommand<string>(Navigate);
     }
 
     public string Title => "ForgeLine";
 
-    public string PageTitle => "Operations overview";
+    public string PageTitle => _currentRoute == NavigationRoutes.DeviceCenter
+        ? "Device center"
+        : "Operations overview";
 
-    public string PageSubtitle => "Window chrome and shell layout are ready. Prism page navigation arrives in M0-05b.";
+    public string PageSubtitle => _currentRoute == NavigationRoutes.DeviceCenter
+        ? "Device center placeholder, hosted in ContentRegion by Prism."
+        : "Overview placeholder, hosted in ContentRegion by Prism.";
 
-    public string StageLabel => "M0-05a · static layout";
+    public string StageLabel => "M0-05b · Prism navigation";
 
-    public string PlaceholderTitle => "Content region ready";
+    public string PlaceholderTitle => "Preparing content region";
 
     public string PlaceholderBody =>
-        "This is the ForgeLine shell skeleton. Overview and Device center will be hosted in this region through Prism navigation in the next step.";
+        "The initial page is opening through Prism navigation.";
 
     public string RegionMarker => "prism:RegionManager.RegionName=\"ContentRegion\"";
+
+    public bool IsOverviewActive => _currentRoute == NavigationRoutes.Overview;
+
+    public bool IsDeviceCenterActive => _currentRoute == NavigationRoutes.DeviceCenter;
+
+    public bool IsContentPlaceholderVisible
+    {
+        get => _isContentPlaceholderVisible;
+        private set => SetProperty(ref _isContentPlaceholderVisible, value);
+    }
 
     public string CurrentThemeText => $"Current theme: {_themeService.CurrentTheme}";
 
@@ -36,6 +57,38 @@ public sealed class MainWindowViewModel : BindableBase
         : "Switch to dark theme";
 
     public DelegateCommand ToggleThemeCommand { get; }
+
+    public DelegateCommand<string> NavigateCommand { get; }
+
+    public void InitializeNavigation()
+    {
+        Navigate(NavigationRoutes.Overview);
+    }
+
+    private void Navigate(string route)
+    {
+        if (string.IsNullOrWhiteSpace(route) || route == _currentRoute)
+            return;
+
+        _regionManager.RequestNavigate(
+            NavigationRoutes.ContentRegion,
+            route,
+            result => OnNavigationCompleted(route, result));
+    }
+
+    private void OnNavigationCompleted(string route, NavigationResult result)
+    {
+        if (result.Result != true)
+            return;
+
+        _currentRoute = route;
+        IsContentPlaceholderVisible = false;
+
+        RaisePropertyChanged(nameof(PageTitle));
+        RaisePropertyChanged(nameof(PageSubtitle));
+        RaisePropertyChanged(nameof(IsOverviewActive));
+        RaisePropertyChanged(nameof(IsDeviceCenterActive));
+    }
 
     private void ToggleTheme()
     {
