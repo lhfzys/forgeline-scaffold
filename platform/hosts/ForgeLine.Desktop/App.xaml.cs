@@ -1,6 +1,7 @@
 using System.Windows;
 using ForgeLine.Desktop.ViewModels;
 using ForgeLine.Desktop.Views;
+using ForgeLine.UI.Theming;
 using Prism.DryIoc;
 using Prism.Ioc;
 
@@ -15,6 +16,7 @@ public partial class App : PrismApplication
 
     protected override void RegisterTypes(IContainerRegistry containerRegistry)
     {
+        containerRegistry.RegisterInstance(new ThemeService(Resources));
         containerRegistry.RegisterSingleton<MainWindowViewModel>();
         containerRegistry.RegisterSingleton<MainWindow>();
     }

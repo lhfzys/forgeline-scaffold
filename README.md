@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-04a 已完成。** M0-03 的构建/包管理/项目骨架已完成；`ForgeLine.UI` 现在包含 30 个语义 brush token 的深/浅色板，并有 `ForgeLine.UI.Tests` 的 15 项键一致与对比度检查。`ForgeLine.Desktop` 仍是无主题的空壳占位窗口；下一步 M0-04b 将 WPF-UI 基础主题、色板与运行时切换组合起来。
+**M0-04 已完成。** `ForgeLine.UI` 现在包含 30 个语义 brush token 的深/浅色板、15 项键一致/对比度测试与 `ThemeService`；`ForgeLine.Desktop` 已接入 WPF-UI 基础主题与色板，默认深色，并可在运行时切到浅色再切回。当前仍是占位窗口，尚无正式 Shell、导航或业务；下一步 M0-05a 搭建 Shell 静态布局。
 
 ## 先读哪些文档
 
@@ -65,4 +65,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI` 类库与 `ForgeLine.Desktop` 宿主分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。当前 Desktop 只是无主题的空壳窗口；测试命令在首个测试项目建立后补入。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.UI.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 15 项）。当前 Desktop 是带主题切换入口的占位窗口；正式测试与 CI 后续继续补齐。

@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-04a 已完成；下一步 M0-04b 组合 WPF-UI 基础主题与 ForgeLine 深浅色板并提供运行时切换**。`ForgeLine.UI` 已有 30 个语义 brush 的深/浅色板与 15 项自动检查，`ForgeLine.UI.Tests` 已建立；Desktop 仍是默认 WPF 外观，尚未接入主题或 Shell。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-04 已完成；下一步 M0-05a 用真正的 Shell 布局替换占位窗口（菜单外观 + 页头 + 内容 Region 空槽 + 主题入口，暂不接页面跳转）**。`ForgeLine.UI` 已有 30 个语义 brush 的深浅色板、15 项自动检查与 `ThemeService`；Desktop 默认深色，可在运行时切换深浅主题；尚无正式 Shell/导航/业务。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -66,6 +66,7 @@ templates/                              模块模板；M2 验证后再固化
 - 协议地址和 S7 类型只存在于点表配置与西门子适配器；UI 和应用服务只使用逻辑点名。
 - 驱动库只能出现在 Siemens 适配器项目中，必须能替换；先做基本类型的真实验证，不静默转换不支持的类型。
 - UI 只通过 `ForgeLine.Brush.*` 语义主题资源取色，不在页面硬编码颜色；背景/文字等前景优先显式使用 `DynamicResource` 主题刷子（M0-02b 实测 `ui:TextBlock` 的 Secondary/Tertiary 快捷外观在切换后未刷新，不能只依赖它）；状态同时用文字/图标表达，不只靠颜色。色板键/值/对比度规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，改 token 必须同时改深/浅字典与测试。
+- 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。主题偏好持久化/跟随系统尚未实现，属于 M0-06/后续。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -99,7 +100,7 @@ templates/                              模块模板；M2 验证后再固化
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-04b：组合 WPF-UI 基础主题与 `Palette.Dark/Light.xaml`，建立最小主题切换服务/入口并在运行时验证深浅切换**；不在本步接入正式 Shell 或业务，不保存用户偏好（M0-06）。
+- 下一步是开发计划中的 **M0-05a：把 `ForgeLine.Desktop` 的占位窗口替换为真正 Shell 的静态布局骨架**（WPF-UI `NavigationView` 菜单外观、顶部页头、内容 Region 空槽、主题入口）；先固定两项占位菜单，不接 Prism 页面导航/选中态回写（M0-05b）。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

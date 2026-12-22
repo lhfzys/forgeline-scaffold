@@ -1,6 +1,6 @@
 # 项目依赖边界
 
-> 状态：M0-04a 后的当前实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+> 状态：M0-04b 后的当前实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
 
 ## 1. 当前项目图
 
@@ -9,7 +9,8 @@ ForgeLine.Desktop  (WPF WinExe，唯一组合根)
   ├─ ProjectReference ── ForgeLine.UI   (WPF 类库)
   ├─ PackageReference ── Prism.DryIoc 8.1.97
   ├─ PackageReference ── MediatR 12.4.1
-  └─ PackageReference ── Polly.Core 8.9.1
+  ├─ PackageReference ── Polly.Core 8.9.1
+  └─ PackageReference ── WPF-UI 4.3.0    (Shell/窗口直接使用其控件；M0-04b 起显式声明)
 
 ForgeLine.UI  (可独立复用的 WPF 类库)
   └─ PackageReference ── WPF-UI 4.3.0
@@ -21,7 +22,7 @@ ForgeLine.UI.Tests  (xUnit 测试，net10.0-windows，无 UseWPF)
 ```
 
 - `ForgeLine.UI` 不直接引用 Prism、MediatR、Polly、Core、Contracts、驱动或模块，也不含业务/领域类型。
-- `ForgeLine.Desktop` 当前唯一的项目引用是 `ForgeLine.UI`；WPF-UI、Prism.Wpf/Core、DryIoc 等随项目/包引用传递，不在 Desktop 的 `.csproj` 重复声明。
+- `ForgeLine.Desktop` 当前唯一的项目引用是 `ForgeLine.UI`；Prism.Wpf/Core、DryIoc 等随 Prism.DryIoc 传递。`WPF-UI` 已由 Desktop 直接使用（FluentWindow/Button/TextBox），所以 M0-04b 起在 Desktop 也显式声明同一个中央版本，不再仅靠 UI 项目的传递引用。
 - `ForgeLine.UI.Tests` 只引用 `ForgeLine.UI`；测试包只存在测试输出，不进入 UI 库/宿主的依赖图。当前测试只读取复制到输出目录的色板 XAML，尚未使用 WPF 运行时加载资源字典。
 - Prism/MediatR/Polly 的正式接入由宿主负责；M0-03c 只建立了 Prism 组合根，MediatR 处理器与 Polly pipeline 尚无真实使用场景，因此还没有注册任何假处理器/假策略。第一次真实使用必须沿用 [ADR-0005](../adr/0005-verified-stack-baseline.md) 的单容器与显式注册规则。
 
@@ -53,4 +54,4 @@ dotnet list platform\tests\ForgeLine.UI.Tests\ForgeLine.UI.Tests.csproj referenc
 dotnet list platform\tests\ForgeLine.UI.Tests\ForgeLine.UI.Tests.csproj package --include-transitive
 ```
 
-M0-03b/03c 的结果：UI 无项目引用，仅 WPF-UI/WPF-UI.Abstractions；Desktop 仅引用 UI，顶层包只有 Prism.DryIoc/MediatR/Polly.Core。M0-04a 新增 `ForgeLine.UI.Tests`，仅引用 UI，并只有三个顶层测试包；生产项目依赖图不变。后续 CI 接入时，将把这组规则变成自动边界检查（M0-08），本文件与 `AGENTS.md` 同步更新。
+M0-03b/03c/04a/04b 的结果：UI 无项目引用，仅 WPF-UI/WPF-UI.Abstractions；Desktop 仅引用 UI，顶层包为 Prism.DryIoc/MediatR/Polly.Core/WPF-UI；`ForgeLine.UI.Tests` 仅引用 UI，并只有三个顶层测试包。后续 CI 接入时，将把这组规则变成自动边界检查（M0-08），本文件与 `AGENTS.md` 同步更新。

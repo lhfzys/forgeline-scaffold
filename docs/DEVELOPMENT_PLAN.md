@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。M0-04a 已完成；下一微步骤：**M0-04b 组合 WPF-UI 基础主题与 ForgeLine 色板，并提供运行时深/浅切换**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
+> 最后更新：2026-12-22。M0-04 已完成；下一微步骤：**M0-05a 建立真正的 Shell 窗口与导航菜单布局骨架**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -44,7 +44,7 @@
 
 | 里程碑 | 目标 | 状态 |
 |---|---|---|
-| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` M0-03 已完成、M0-04a 已完成，下一步 M0-04b |
+| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` M0-03/04 已完成，下一步 M0-05a |
 | M1 数据闭环 | 假通道、连接监督、1512 读、点表/采集/质量、无重试写、诊断 | `[ ]` |
 | M2 可复用界面 | 截图风格仪表盘、独立 UI 组件、设备中心、模块模板、启动回归 | `[ ]` |
 | M3 交付 v0.1 | 发布脚本/包、CI、许可清单、文档、tag | `[ ]` |
@@ -61,8 +61,8 @@
 | M0-01 | 空解决方案与技术基线 | `ForgeLine.slnx`、`global.json`、`.gitignore`；记录 SDK 与仓库约定。 | P0-01 | `[x]` |
 | **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[x]` 验证门通过，spike 已清理，ADR-0005 落盘 |
 | M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[x]` 03a/03b/03c 全部通过，Desktop 启停已实测 |
-| M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[~]` M0-04a 已通过，下一步 04b |
-| M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` |
+| M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[x]` 04a/04b 已完成：深/浅色板 + 运行时主题切换 |
+| M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` 下一步 M0-05a |
 | M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[ ]` |
 | M0-07 | 启动计时与首轮基线 | 记录 T0/T1/T2 和分段耗时；在目标机器 Release 条件测 ≥10 次；记录 p50/p95，校准预算 ADR；无 PLC 时也测。 | M0-05、M0-06 | `[ ]` |
 | M0-08 | CI 与里程碑收口 | Windows CI 还原/构建/测试；README、启动/主题规范；复盘并更新 M1 估算；打 M0 检查点。 | M0-02～M0-07 | `[ ]` |
@@ -121,9 +121,9 @@
 ### M0-04 微步骤
 
 1. `[x]` `M0-04a` 深/浅语义色板与资源键检查——2026-12-22 已通过：`ForgeLine.UI/Themes/Palette.Dark.xaml`/`Palette.Light.xaml` 各 30 个语义 brush，颜色按截图深海军蓝方向设计并校准对比度；新增 `ForgeLine.UI.Tests` 15 项测试（Debug/Release 全通过）；中央测试包版本落盘；规则见 [UI_THEME.md](conventions/UI_THEME.md)。
-2. `[ ]` `M0-04b` WPF-UI 基础字典与主题切换服务——下一步。
+2. `[x]` `M0-04b` WPF-UI 基础字典与主题切换服务——2026-12-22 已通过：新增 `ThemeService`（WPF-UI 基础主题 + 自有色板成对更新），Desktop 默认加载深色三字典，最小窗口按钮绑定 `ToggleThemeCommand`；CUA 实测默认 Dark → 点击切 Light → 再点回 Dark，WPF-UI 控件与自有 token 同步变化，无残留进程。
 
-M0-04b 之后再拆分 M0-05 Shell/导航、M0-06 配置/日志、M0-07 启动基线、M0-08 CI 收口；不要一次把全部 UI 做进一个提交。
+下一步 **M0-05a**：把占位窗口替换为真正 Shell 窗口的静态骨架（WPF-UI `NavigationView` 菜单、页头、内容 Region 空槽与主题入口），暂不接页面跳转/路由；M0-05b 再接两个页面与 Prism 导航、选中态回写。M0-06 配置/日志、M0-07 启动基线、M0-08 CI 收口临近再拆。
 
 ## 6. 优化规则与停车区
 
@@ -175,3 +175,4 @@ M0-04b 之后再拆分 M0-05 Shell/导航、M0-06 配置/日志、M0-07 启动�
 | 2026-12-22 | M0-03b ForgeLine.UI 独立类库与统一输出 | 新增 `platform/ui/ForgeLine.UI`（net10.0-windows、UseWPF、仅 WPF-UI 包引用、无项目引用；含 `ThemeInfo` 标记），添加到 `ForgeLine.slnx` 的 `/platform/ui/` 文件夹。根 `Directory.Build.props` 增加 `UseArtifactsOutput=true`、`ArtifactsPath=$(MSBuildThisFileDirectory)artifacts`。首次还原生成 `packages.lock.json`（WPF-UI 4.3.0 + WPF-UI.Abstractions 4.3.0）；`CI=true dotnet restore --locked-mode` 成功；Debug/Release 构建均 0 警告 0 错误；产物位于 `artifacts/bin/ForgeLine.UI/{debug,release}`，项目目录无 bin/obj，artifacts 被 Git 忽略。 | 通过；下一步 M0-03c |
 | 2026-12-22 | M0-03c ForgeLine.Desktop 正式宿主骨架 | 新增 `platform/hosts/ForgeLine.Desktop` WinExe（net10.0-windows、UseWPF），仅项目引用 `ForgeLine.UI`，顶层包 MediatR 12.4.1、Polly.Core 8.9.1、Prism.DryIoc 8.1.97，无 WPF-UI 直接引用（经 UI 项目传递）。`App : PrismApplication` 重写 `CreateShell`/`RegisterTypes`，`MainWindow(MainWindowViewModel)` 构造注入并设置 DataContext；尚无 MediatR handler/Polly pipeline 注册、主题或业务。`packages.lock.json` 生成并通过 `CI=true --locked-mode`；Debug/Release 构建 0 警告 0 错误；从 `artifacts/bin/ForgeLine.Desktop/debug/ForgeLine.Desktop.exe` 启动后窗口标题 ForgeLine、Responding=True、WaitForInputIdle=True，关闭退出码 0、无残留进程；项目目录无 bin/obj。 | 通过，M0-03 完成；下一步 M0-04a |
 | 2026-12-22 | M0-04a 语义色板、资源键检查与首个测试项目 | `Palette.Dark.xaml`/`Palette.Light.xaml` 各 30 键，BAML 编译产物在 `artifacts/obj/ForgeLine.UI/debug/Themes/`；新增 `platform/tests/ForgeLine.UI.Tests`（xUnit 2.9.3、runner 3.1.4、Test SDK 17.14.1，均入中央包管理与锁文件），15 项测试覆盖预期键、键成对一致、颜色格式、正文/强调/状态/数据系列/焦点环对比度；Debug 与 Release 测试均 15/15 通过；`CI=true dotnet restore --locked-mode` 通过；尚未接入 Desktop 主题或 WPF-UI 基础字典。 | 通过；下一步 M0-04b |
+| 2026-12-22 | M0-04b 主题组合、ThemeService 与运行时切换 | `ForgeLine.UI` 新增 `ThemeService`（`ThemeMode`、`ThemeService(ResourceDictionary)`、`CurrentTheme`、`Apply`、UI 线程检查）；Desktop `App.xaml` 合并 WPF-UI Dark 主题字典/控件字典与 Palette.Dark，`RegisterTypes` 用应用 Resources 创建并注册 ThemeService；`MainWindowViewModel` 继承 BindableBase，`ToggleThemeCommand` 调用 ThemeService 并更新文字；窗口为 `FluentWindow`，自绘区域用 token 的 DynamicResource，控件用 WPF-UI。真实 CUA 操作：默认显示 Dark，点击 Switch to light theme 后文字/画布/Card/按钮/输入框全部变浅，再点回 Dark；无残留进程。构建 0 警告 0 错误，15 项测试与锁定还原通过。 | 通过；M0-04 完成；下一步 M0-05a |

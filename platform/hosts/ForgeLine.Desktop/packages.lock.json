@@ -28,6 +28,15 @@
           "Prism.Wpf": "8.1.97"
         }
       },
+      "WPF-UI": {
+        "type": "Direct",
+        "requested": "[4.3.0, )",
+        "resolved": "4.3.0",
+        "contentHash": "SIHhc8lIrhEQ/1cLFZN6Dtf8cqsLm4myBULj9obnacd9TyDs2vizhKYzRzTlcPEcnzb3L4EstvPN3M6kcXbJCA==",
+        "dependencies": {
+          "WPF-UI.Abstractions": "4.3.0"
+        }
+      },
       "DryIoc.dll": {
         "type": "Transitive",
         "resolved": "4.7.7",
@@ -71,15 +80,6 @@
         "type": "Project",
         "dependencies": {
           "WPF-UI": "[4.3.0, )"
-        }
-      },
-      "WPF-UI": {
-        "type": "CentralTransitive",
-        "requested": "[4.3.0, )",
-        "resolved": "4.3.0",
-        "contentHash": "SIHhc8lIrhEQ/1cLFZN6Dtf8cqsLm4myBULj9obnacd9TyDs2vizhKYzRzTlcPEcnzb3L4EstvPN3M6kcXbJCA==",
-        "dependencies": {
-          "WPF-UI.Abstractions": "4.3.0"
         }
       }
     }

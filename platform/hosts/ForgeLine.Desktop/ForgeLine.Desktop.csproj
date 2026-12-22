@@ -14,6 +14,7 @@
     <PackageReference Include="MediatR" />
     <PackageReference Include="Polly.Core" />
     <PackageReference Include="Prism.DryIoc" />
+    <PackageReference Include="WPF-UI" />
   </ItemGroup>
 
 </Project>

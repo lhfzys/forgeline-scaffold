@@ -1,6 +1,6 @@
 # UI 主题与语义颜色约定
 
-> 状态：M0-04a 已定义色板与自动检查（2026-12-22）。本步只建立 `ForgeLine.UI` 中的资源字典与测试；WPF-UI 基础字典整合、运行时切换和 Shell 使用属于后续步骤。
+> 状态：M0-04b 已完成（2026-12-22）：色板、WPF-UI 基础主题与运行时切换已在 Desktop 占位窗口打通；正式 Shell、控件样式矩阵与偏好持久化尚未实现。
 
 ## 1. 资源文件与命名
 
@@ -60,12 +60,34 @@
 - `Status.*` 与 `DataSeries.*` 在 Canvas/Card 上至少 4.5:1（用于文字/小图形都安全；图表纯色条仍应保证可辨）。
 - `Border.Focus` 在 Canvas/Card 上至少 **3.0:1**（非文本 UI 阈值）。
 
-对比度用 WCAG 相对亮度公式计算（sRGB 先线性化，再算 `(L1+0.05)/(L2+0.05)`）。测试读取复制到输出目录的 XAML 源文件并做 XML 语义校验；WPF 编译由 `dotnet build` 处理，实际运行时的资源字典加载与主题切换在 M0-04b 接入宿主时再验证。
+对比度用 WCAG 相对亮度公式计算（sRGB 先线性化，再算 `(L1+0.05)/(L2+0.05)`）。测试读取复制到输出目录的 XAML 源文件并做 XML 语义校验；WPF 编译由 `dotnet build` 处理。运行时字典加载/切换不在这些单元测试里，而在 M0-04b 的 Desktop 实测中验证。
 
 增加/修改 token 的流程：同时更新两份字典 → 更新测试中的 `ExpectedKeys` → 说明新用途/是否仍满足对比度 → 跑 `dotnet test` → 更新本文件。不要只改深色或浅色其中一份。
 
-## 4. 当前未包含
+## 4. 运行时组合与主题切换（M0-04b）
 
-- M0-04a 只定义原始语义刷子，没有自定义控件样式、控件模板、字号/间距体系或按钮状态。
-- 尚未把 WPF-UI `ThemesDictionary`/`ControlsDictionary` 与本色板组合，也没有在 Desktop 中加载或运行时切换；这属于 M0-04b。
-- 没有最终 Shell、图表或响应式布局；M0-05/M2 再使用这些 token。
+**唯一主题切换入口**是 `ForgeLine.UI.Theming.ThemeService`：
+
+- 文件：[ThemeService.cs](../../platform/ui/ForgeLine.UI/Theming/ThemeService.cs)。
+- 构造时接收 `Application.Resources`，要求 WPF-UI 基础主题与一份 `Palette.Dark/Light.xaml` 已合并，并从 Palette 的 Source 判定当前主题。
+- `Apply(ThemeMode mode)` 必须在 UI 线程调用：
+  1. 先加载目标 Palette 字典（加载失败不会先改基础主题）；
+  2. 调 `ApplicationThemeManager.Apply(ApplicationTheme.Dark/Light, WindowBackdropType.None, true)` 更新 WPF-UI 主题与控件／accent；
+  3. 在同一个 `MergedDictionaries` 槽位用新 Palette 替换旧 Palette；
+  4. 更新 `CurrentTheme`。
+- 不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独换 Palette，否则 WPF-UI 基础色与 ForgeLine 语义色会不同步。以后做“跟随系统”也必须协调这两件事（M0-06/后续）。
+- 主题服务放在 **UI 库**而不是 Desktop：它只依赖 WPF/WPF-UI/资源字典，不依赖 Prism/业务，可被其它 WPF 应用复用。宿主只负责用 `Application.Resources` 创建并注册它。
+
+Desktop 当前接入：
+
+- [App.xaml](../../platform/hosts/ForgeLine.Desktop/App.xaml) 的合并顺序是：`ui:ThemesDictionary Theme="Dark"` → `ui:ControlsDictionary` → `ForgeLine.UI` 的 `Palette.Dark.xaml`。**默认深色在窗口创建前生效**。
+- App.xaml.cs 的 `RegisterTypes` 创建 `ThemeService(Resources)` 并注册单例；`MainWindowViewModel` 的 `DelegateCommand ToggleThemeCommand` 调用它。
+- 占位窗口是 `ui:FluentWindow`，自绘区域使用 `{DynamicResource ForgeLine.Brush.*}`，示例控件用 `ui:Button`/`ui:TextBox`；所以切换时自有色板与 WPF-UI 控件必须一起变化。
+- M0-04b 用 CUA 实际操作验证：初始 `Current theme: Dark`，点击 `Switch to light theme` 后文字/画布/Card/按钮/输入框全部变浅，再点击恢复深色；随后关闭窗口、无残留进程。15 项色板测试、`CI=true --locked-mode` 还原、Debug/Release 构建均通过（0 警告 0 错误）。
+- 当前没有“跟随系统”、重启后记住主题偏好或主题切换动画；默认永远深色，切换不会持久化（M0-06 及以后再做）。
+
+## 5. 当前未包含
+
+- 只定义语义刷子与一个最小主题服务；没有完整自定义控件模板、字号/间距体系或所有控件状态的视觉矩阵。
+- 没有正式 Shell、导航、页面内容、图表或响应式布局；M0-05/M2 再使用这些 token。
+- 没有主题偏好持久化、跟随系统或高对比度专用色板。

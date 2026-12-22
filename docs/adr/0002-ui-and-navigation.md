@@ -23,6 +23,8 @@ WPF-UI 4.3.0 包目标包含 `net10.0-windows7.0`；Prism 8.1.97 的 .NET 10 实
 
 本验证只覆盖 WPF-UI 外观与主题切换，不包含页面设计、系统主题监听、完整控件矩阵或正式配色；这些分别属于 M0-04/M2 与后续任务。
 
+2026-12-22 M0-04b 实现：`ForgeLine.UI.Theming.ThemeService` 同时协调 WPF-UI 基础主题（`ApplicationThemeManager.Apply(..., WindowBackdropType.None, true)`）与 `Palette.Dark/Light.xaml` 的字典替换；它位于 UI 库，不依赖 Prism。宿主的 App.xaml 默认合并 WPF-UI Dark 主题/控件字典 + `Palette.Dark`，启动即为深色；唯一主题切换入口是宿主持有的 `ThemeService` 单例，ViewModel 通过命令调用。CUA 实测同一窗口 Dark→Light→Dark，WPF-UI 控件与自有语义刷子同步变化。此验证不含偏好持久化、跟随系统或正式 Shell。
+
 ## 后果
 
 - 避免双路由/双选中态/双返回栈；WPF-UI 升级的导航 API 变化不会破坏页面导航。

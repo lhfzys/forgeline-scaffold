@@ -482,3 +482,58 @@ WPF 编译是否接受这些资源由 `dotnet build`（BAML 产物）验证；�
 - 没有实现“跟随系统”、偏好持久化或运行时无闪烁切换；后续步骤再做。
 
 **下一步 M0-04b**：组合 WPF-UI 基础主题与 ForgeLine 深浅色板，建立最小运行时主题切换并接入 Desktop 验证（默认深色；不实现 Shell/导航或用户偏好持久化）。详见 [M0 手册](iterations/M0.md)。
+
+### M0-04b — WPF-UI 基础主题 + ForgeLine 色板的运行时切换
+
+**这一步回答：怎样让一个窗口里的自有语义色与 WPF-UI 自带控件颜色同时切到深/浅，而不是只改了其中一半？**
+
+本次仍是占位窗口，没有实现正式 Shell/导航、用户偏好持久化或“跟随系统”。
+
+#### 做了什么
+
+- 在 `ForgeLine.UI/Theming/ThemeService.cs` 新增：
+  - `ThemeMode { Dark, Light }`；
+  - `ThemeService(ResourceDictionary resources)`：接收应用的资源字典，检查已合并 ForgeLine Palette 并从它的 Source 判定当前主题；
+  - `CurrentTheme`；
+  - `Apply(ThemeMode mode)`：检查必须在 UI 线程；先加载目标 Palette 字典；调用 `ApplicationThemeManager.Apply(Dark或Light, WindowBackdropType.None, true)` 切 WPF-UI 基础主题与 accent；再在 `Application.Resources.MergedDictionaries` 中用新 Palette 替换旧 Palette；更新 CurrentTheme。
+- 主题服务放在 UI 库：它只依赖 WPF、WPF-UI、ResourceDictionary，不知道 Prism/MediatR/业务；其它 WPF 应用可复用。Host 只负责在 `RegisterTypes` 用当前 `Resources` 创建并注册它。
+- [App.xaml](../platform/hosts/ForgeLine.Desktop/App.xaml) 合并 WPF-UI Dark 主题字典、控件字典，然后合并 `ForgeLine.UI` 的 Palette.Dark；**窗口创建前就是深色**。
+- `MainWindow` 从普通 WPF `Window` 换成 WPF-UI `FluentWindow`，背景/文字/卡片/Border 用 `ForgeLine.Brush.*` 的 `DynamicResource`；按钮、输入框用 WPF-UI 控件。主题按钮绑定 ViewModel 的 `DelegateCommand ToggleThemeCommand`，展示当前主题与下一次操作文字。没有在 View 的 code-behind 里直接操作主题。
+- Desktop 的 `.csproj` 补上显式 `<PackageReference Include="WPF-UI" />`：宿主现在直接使用 WPF-UI 控件，不能只靠 UI 项目的传递依赖；版本仍由中央 `Directory.Packages.props` 决定，Desktop 锁文件里的 WPF-UI 从 CentralTransitive 变为 Direct。
+- `MainWindowViewModel` 改为继承 Prism `BindableBase`，依赖 `ThemeService`；切换后 `RaisePropertyChanged` 更新 `CurrentThemeText`/`ThemeToggleText`。
+- 色板文件与 30 个 token 本身不变；15 项自动检查继续通过。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 构建 | Debug/Release 整个解决方案 0 警告 0 错误 |
+| 自动测试 | Debug 15/15 通过；`ForgeLine.UI.Tests` 仍只检查色板 XAML/对比度，没有伪称覆盖 WPF 运行时 |
+| 锁定还原 | `CI=true dotnet restore ForgeLine.slnx --locked-mode` 通过；未新增生产包 |
+| 默认启动（CUA） | 窗口标题 ForgeLine；可访问树显示 `Current theme: Dark`，按钮 `Switch to light theme`；占位窗口画布是深海军蓝，卡片深蓝，文字明亮 |
+| 点击一次（CUA Invoke） | 可访问树变为 `Current theme: Light`，按钮 `Switch to dark theme`；画布变浅、卡片变白、文字变深，WPF-UI 按钮/输入框外观同步变浅 |
+| 再点一次（CUA Invoke） | 回到 `Current theme: Dark`；画布/卡片/文字与 WPF-UI 控件再次同步变深，按钮文字恢复 |
+| 关闭 | 通过窗口关闭操作退出，后续检查 `ForgeLine.Desktop` 进程数为 0 |
+| 证据性质 | 使用 CUA 实际观察并调用按钮，不是应用内置 `--smoke-*` 探针；正式代码没有测试专用分支 |
+
+#### 本步遇到的编译细节
+
+1. `ResourceDictionary` 本身没有 `Dispatcher`，不能写 `_resources.Dispatcher.CheckAccess()`；线程检查改为 `Application.Current?.Dispatcher`。
+2. 把窗口 XAML 根换成 `ui:FluentWindow` 后，code-behind 也必须继承 `FluentWindow`；否则分部类基类不一致 `CS0263`。这类错误只有在真实 XAML/代码后置同时变化时才会出现。
+
+#### 本步要理解的概念
+
+1. **WPF-UI 基础主题与 ForgeLine 色板是两份需要协调的状态**：`ApplicationThemeManager.Apply` 只管 WPF-UI 自己的控件资源，不会自动换我们的 `ForgeLine.Brush.*`；所以 `ThemeService` 把“基础主题切换 + Palette 字典替换”封装成一个原子操作（对调用者而言）。其它地方绕过它直接切主题，迟早会出现控件浅色/页面深色的半套状态。
+2. **ThemeService 放 UI 库而不是宿主**：它处理的是 WPF 资源与 WPF-UI 外观，和 Prism/业务无关，属于可复用 UI 基础设施。宿主只提供 `Application.Resources` 并注册它，这样其它窗口项目也能用同一服务。
+3. **初始资源与运行时替换是两回事**：App.xaml 里合并 Dark 三字典，确保第一帧之前就是深色且无需代码先运行；运行时点击才通过 `ThemeService.Apply` 加载另一份 Palette 并替换同位置字典。页面的语义引用不变，靠 `DynamicResource` 自动取新值。
+4. **命令绑定让 View 不直接懂主题实现**：按钮只绑定 `ToggleThemeCommand`，ViewModel 调主题服务并通知文字变化；后续若主题服务或偏好存储变化，View 不需要知道如何拼字典。
+5. **测试分层据实说明**：`ForgeLine.UI.Tests` 无头校验 palette XAML 与对比度；真正的 WPF-UI 主题/资源字典切换用真实桌面窗口验证（CUA）。两者互相补充，不能用 XML 测试冒充运行时验证。
+
+#### 本步没有验证什么
+
+- 没有正式 Shell、导航菜单/页面、Responsive 布局或窗口尺寸/DPI 适配。
+- 没有主题偏好持久化、重启保持、跟随 Windows 系统主题、高对比度或切换动画。
+- 没有覆盖全部 WPF-UI 控件状态的视觉矩阵；当前只看到了占位窗口里的 Button/TextBox/Card/边框。
+- 没有把 ThemeService 做成可单测的纯逻辑组件，也没有线程/并发切换压力测试；当前仅 UI 线程按钮路径。
+
+**下一步 M0-05a**：把占位窗口换为真正 Shell 的静态布局骨架——WPF-UI `NavigationView` 左侧菜单外观、页头、内容 Region 空槽、主题入口；先固定两项占位菜单，不接页面跳转。详见 [M0 手册](iterations/M0.md)。
