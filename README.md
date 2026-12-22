@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-02 进行中。** 仓库外最小 WPF 工程已在 .NET 10 上构建、显示并正常关闭（M0-02a 通过）；尚未创建正式应用项目。下一步 M0-02b：按 [M0 执行手册](docs/iterations/M0.md) 在临时工程接入 WPF-UI 4.3.0 的深浅主题，之后再做 Prism 8.1.97 的最小验证。
+**M0-02 进行中。** 仓库外最小 WPF 工程已在 .NET 10 上构建、显示并正常关闭（M0-02a 通过）；WPF-UI 4.3.0 已用中央包管理接入，并在同一窗口验证深色/浅色切换与文字可读性（M0-02b 通过）。尚未创建正式应用项目。下一步 M0-02c：按 [M0 执行手册](docs/iterations/M0.md) 在临时工程接入 Prism 8.1.97 宿主、组合根和构造注入。
 
 ## 先读哪些文档
 
@@ -51,6 +51,7 @@ ForgeLine/
 
 - 远程：`git@github.com:lhfzys/forgeline-scaffold.git`
 - WPF-UI 4.3.0（MIT）；Prism.Wpf / Prism.DryIoc 8.1.97（MIT，待 M0-02 验证）；MediatR 12.4.1（Apache-2.0）；Polly 8.9.1（BSD-3-Clause）。
+- NuGet 版本由仓库根 `Directory.Packages.props` 集中管理，正式项目引用包时不重复写版本号；M0-02b 的临时工程已验证该方式。
 - 不把 Prism 9 的 Community/Commercial 双许可假设成“个人外包免费”；当前不采用 Prism 9。
 
 ## 构建

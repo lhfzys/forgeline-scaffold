@@ -42,3 +42,49 @@
 - 没验证 Release 启动性能、内存、安装或发布。
 
 **下一微步骤 M0-02b**：在同一个临时工程中加入 WPF-UI 4.3.0，验证深色/浅色主题切换和所需 App 资源，同时保持无 Prism。详见 [M0 手册](iterations/M0.md)。
+
+### M0-02b — WPF-UI 4.3.0 主题与中央包管理
+
+**这一步只回答：WPF-UI 能否在 .NET 10 临时工程中加载，并让同一个窗口在深色和浅色之间切换，文字仍可读？**
+
+本次仍没有引入 Prism、MediatR、Polly，也没有创建正式项目；临时工程仍位于 `%TEMP%\forgeline-m0-02a-wpf`，项目文件名保留 `ForgeLine.Spike.Wpf`，但为避免命名冲突把根命名空间改成了 `ForgeLine.Spike.UiSmoke`。
+
+#### 怎么做的
+
+- 在临时工程目录加 `Directory.Packages.props`：`ManagePackageVersionsCentrally=true`，唯一版本项 `WPF-UI 4.3.0`。
+- `.csproj` 只写 `<PackageReference Include="WPF-UI" />`，不写 `Version`。还原后的顶层包只有 WPF-UI 4.3.0，传递依赖为 WPF-UI.Abstractions 4.3.0；这就是“版本集中在中央、项目只声明用什么包”的中央包管理。
+- `App.xaml` 合并 `<ui:ThemesDictionary Theme="Dark" />` 与 `<ui:ControlsDictionary />`，窗口用 `ui:FluentWindow`；内容用 `ui:Card`、`ui:Button`、`ui:TextBox` 和 WPF `TextBlock` 展示状态及切换按钮。
+- 按钮和测试模式共用同一个 `ToggleTheme()`，内部调用 `ApplicationThemeManager.Apply(next, WindowBackdropType.None, true)`；没有使用 WPF-UI 的导航服务，也没有引入 Prism。
+- `--smoke-theme` 只用于自动烟测：同一个窗口从初始 Dark 切换 Light，记录 `ApplicationThemeManager.GetAppTheme()`、读取 `ApplicationBackgroundBrush`，并用 `RenderTargetBitmap` 保存两张内容截图。
+
+#### 关键结果
+
+| 项 | 结果 |
+|---|---|
+| Debug 构建 | 0 警告、0 错误（包还原后约 13.96 秒，之后增量构建约 1～2 秒） |
+| 中央包管理 | 生效；`.csproj` 无 `Version`，`dotnet list package --include-transitive` 显示 WPF-UI 4.3.0 / WPF-UI.Abstractions 4.3.0 |
+| 同一窗口初始主题 | `Dark`，`ApplicationBackgroundBrush = #FF202020` |
+| 切换后主题 | `Light`，`ApplicationBackgroundBrush = #FFFAFAFA`，`backgroundChanged=True` |
+| 窗口退出 | 烟测结束正常退出码 0 |
+| 两张内容截图 | 760×480，`theme-initial.png` 与 `theme-toggled.png`；最终版本两主题正文、辅助文字、按钮和输入框均可读 |
+
+#### 本次遇到的真实兼容性问题
+
+1. **命名空间以 `.Wpf` 结尾会与 WPF-UI 冲突。** 最初临时项目名为 `ForgeLine.Spike.Wpf`（根命名空间同名），XAML 生成的类继承写成无限定 `Wpf.Ui.Controls.FluentWindow`；C# 在 `ForgeLine.Spike.Wpf` 命名空间内把 `Wpf` 先解析为项目子命名空间，报 4 个 `CS0234`。把根命名空间改成 `ForgeLine.Spike.UiSmoke` 后 0 错误。这不是版本不兼容，是命名遮蔽问题。
+2. **不要只依赖 `ui:TextBlock` 的快捷文字外观来随主题变色。** 第一轮切换后卡片背景已变浅，但 `Appearance="Secondary/Tertiary"` 的文字仍接近白色，截图里消失；延长等待（1000/1500 ms）截图哈希不变，排除了动画时序。改为 WPF `TextBlock` + `Foreground="{DynamicResource TextFillColorSecondaryBrush}"` 后正常。正式 UI 将统一使用显式 `DynamicResource` 语义刷子，并在 M0-04 做逐控件主题检查。
+3. **调用主题切换时更新 accent。** 使用 `ApplicationThemeManager.Apply(next, WindowBackdropType.None, true)` 后，浅色主题的主按钮变为可读的深色底白字；只切字典、不刷新 accent 的版本对比度较差。这只是当前 WPF-UI 4.3.0 的观测，正式主题色仍需按参考图重新校准。
+
+#### 本步要理解的概念
+
+1. **外观和业务不是同一层**：WPF-UI 提供 `ThemesDictionary`（颜色/刷子）与 `ControlsDictionary`（控件模板/样式），负责“看起来怎样”；它不知道 ForgeLine 的页面、设备或业务。Prism 之后负责模块、Region 与导航，两者职责不重叠。
+2. **静/动态资源决定能否热切换**：`StaticResource` 在加载时取一次值，`DynamicResource` 能在主题字典被替换后重新解析。所以同一个窗口能不改代码地由深变浅，靠的是资源引用随主题更新；若某文字用静态值或控件模板内部固定值，就会留在旧主题颜色。
+3. **中央包管理把版本决定集中在一处**：项目只表达依赖关系，版本由 `Directory.Packages.props` 统一决定，避免几十个 csproj 各写各的版本。中央管理本身不提供锁定，后续正式仓库还会在 M0-03 配好构建属性并在需要时引入锁文件/CI 还原检查。
+4. **烟测不是产品体验**：这是 WPF-UI 默认浅/深外观的最小验证，不是我们的最终深海军蓝主题，也未覆盖所有控件。正式配色与组件矩阵属于 M0-04/M2。
+
+#### 本步没有验证什么
+
+- 没验证 Prism 8.1.97、DryIoc、模块/Region/导航、MediatR 或 Polly。
+- 没验证“跟随系统”主题监听、重启后主题偏好持久化、设计稿配色的对比度、所有控件在两主题下的完整矩阵。
+- 没有把临时工程或其中代码纳入正式解决方案。
+
+**下一微步骤 M0-02c**：在同一个临时工程接入 Prism.DryIoc.Wpf 8.1.97，最小 `PrismApplication`/Shell 和构造函数注入，验证 .NET 10 上启动正常；仍不接模块、MediatR 或 Polly。详见 [M0 手册](iterations/M0.md)。

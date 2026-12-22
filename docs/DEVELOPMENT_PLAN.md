@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。当前焦点：**M0-02 进行中；下一步 M0-02b：在临时工程接入 WPF-UI 4.3.0 的深浅主题最小验证**。微步骤见 [M0 执行手册](iterations/M0.md)，本步学习摘要见 [学习记录](LEARNING_LOG.md)。
+> 最后更新：2026-12-22。当前焦点：**M0-02 进行中；下一步 M0-02c：在临时工程接入 Prism 8.1.97 的宿主、组合根和构造注入**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -59,8 +59,8 @@
 | P0-02 | Git 基线 | `main` 初始提交、`origin` 已关联；`git ls-files` 无参考项目/生成物/密钥。 | P0-01 | `[x]` |
 | P0-03 | 跨电脑接续与单步工作流 | `ENVIRONMENT.md`、`check-environment.ps1`、项目级 `forgeline-step` 技能与 M0 微步骤手册；第二台电脑可以只凭仓库恢复上下文、检查工具并知道下一单步。 | M0-01 | `[x]` |
 | M0-01 | 空解决方案与技术基线 | `ForgeLine.slnx`、`global.json`、`.gitignore`；记录 SDK 与仓库约定。 | P0-01 | `[x]` |
-| **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[~]` 02a 已通过，下一步 02b |
-| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props`/包版本基线落盘；不出现空壳功能。 | M0-02 通过 | `[ ]` |
+| **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[~]` 02a/02b 已通过，下一步 02c |
+| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[ ]` |
 | M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[ ]` |
 | M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` |
 | M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[ ]` |
@@ -106,8 +106,8 @@
 **M0-02 不写业务，不创建正式模块。** 详细拆解已经移到 [M0 执行手册](iterations/M0.md)，顺序为：
 
 1. `[x]` `M0-02a` 仓库外最小 WPF 工程启动——2026-12-22 已通过。
-2. `[ ]` `M0-02b` WPF-UI 4.3 深浅主题切换——下一步。
-3. `[ ]` `M0-02c` Prism 8.1.97 宿主、组合根、构造注入。
+2. `[x]` `M0-02b` WPF-UI 4.3 深浅主题切换——2026-12-22 已通过（中央包管理、截图与问题记录见学习记录）。
+3. `[ ]` `M0-02c` Prism 8.1.97 宿主、组合根、构造注入——下一步。
 4. `[ ]` `M0-02d` 模块、Region 与 Prism 导航。
 5. `[ ]` `M0-02e` MediatR 请求/处理器与 Polly pipeline 在同一组合根可用。
 6. `[ ]` `M0-02f` 写 ADR、清理临时工程、更新计划。
@@ -153,3 +153,4 @@
 | 2026-12-22 | M0-01 空解决方案 | `ForgeLine.slnx` 无项目；`dotnet sln list` 返回无项目；`dotnet build` 为 0 错误、1 个预期的“找不到可还原的项目”警告。 | 通过 |
 | 2026-12-22 | P0-03 跨电脑接续 | `check-environment.ps1` 在 pwsh 7 与 Windows PowerShell 5.1 均返回 READY（仅因改动未提交出现 1 条预期 WARN）；技能在 `.agents/skills/forgeline-step/`；环境/工作流文档与端口无关。 | 通过 |
 | 2026-12-22 | M0-02a 最小 WPF 工程 | 仓库外 `%TEMP%\forgeline-m0-02a-wpf`，`net10.0-windows`/`UseWPF`，无第三方包；Debug 构建 0 警告 0 错误；实际窗口标题正确、Responding=True，正常关闭退出码 0。起窗观察 757 ms 含 100 ms 轮询，仅作烟测，不作启动预算基线。 | 通过 |
+| 2026-12-22 | M0-02b WPF-UI 4.3.0 主题 | 临时工程用 `Directory.Packages.props` 中央管理 WPF-UI 4.3.0（项目 `PackageReference` 无 Version）；Debug 0 警告 0 错误；同一窗口 Dark→Light，实际背景 `#FF202020`→`#FFFAFAFA`；首轮截图发现次级文字未随主题更新，改显式 DynamicResource 后两主题文字均完整可读；命名空间以 `.Wpf` 结尾导致 `Wpf.Ui` 解析冲突，已改根命名空间 `ForgeLine.Spike.UiSmoke`。 | 通过（范围仅外观烟测）；详见学习记录 |

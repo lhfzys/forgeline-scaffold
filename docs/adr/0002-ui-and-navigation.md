@@ -16,6 +16,13 @@
 
 WPF-UI 4.3.0 包目标包含 `net10.0-windows7.0`；Prism 8.1.97 的 .NET 10 实际兼容性在 M0-02 验证并记录于 ADR-0003。
 
+2026-12-22 M0-02b 仓库外最小烟测：同一窗口用 `ApplicationThemeManager.Apply(theme, WindowBackdropType.None, true)` 从 Dark 切到 Light，实际 `ApplicationBackgroundBrush` 从 `#FF202020` 变为 `#FFFAFAFA`，内容与控件随主题变化，退出码 0。过程中确认两点，正式 UI 必须遵守：
+
+- 临时/测试项目的根命名空间不能以 `.Wpf` 结尾；否则 XAML 生成的无限定 `Wpf.Ui.*` 会被解析成项目子命名空间而编译失败。正式 `ForgeLine.UI` / `ForgeLine.Desktop` 命名避开此后缀。
+- 本样例中 `ui:TextBlock` 的 `Appearance="Secondary/Tertiary"` 在浅色切换后仍有浅色文字而不可读；改用 WPF `TextBlock` + 显式 `Foreground="{DynamicResource TextFillColor...Brush}"` 后两主题均完整可读。`ForgeLine.UI` 的主题资源以显式 `DynamicResource` 为准，并需通过主题组件矩阵检查。
+
+本验证只覆盖 WPF-UI 外观与主题切换，不包含页面设计、系统主题监听、完整控件矩阵或正式配色；这些分别属于 M0-04/M2 与后续任务。
+
 ## 后果
 
 - 避免双路由/双选中态/双返回栈；WPF-UI 升级的导航 API 变化不会破坏页面导航。
