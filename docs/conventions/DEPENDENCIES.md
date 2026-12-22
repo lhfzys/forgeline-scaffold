@@ -1,6 +1,6 @@
 # 项目依赖边界
 
-> 状态：M0-06d 后的实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+> 状态：M0-07a 后的实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
 
 ADR-0006 的 M0-06 实现已全部完成并接线：用户偏好 JSON 存储/原子写入在 Infrastructure，首屏偏好应用与保存由 Desktop Host 负责（见 [PREFERENCES.md](PREFERENCES.md)）。
 
@@ -36,7 +36,7 @@ ForgeLine.Infrastructure.Tests  (xUnit 测试，net10.0，非 WPF)
 - `ForgeLine.UI` 不直接引用 Prism、MediatR、Polly、Core、Contracts、驱动或模块，也不含业务/领域类型。
 - `ForgeLine.Desktop` 的项目引用是 `ForgeLine.UI` 与 `ForgeLine.Infrastructure`（M0-06c 起，用于基础配置加载、日志与异常边界）；Prism.Wpf/Core、DryIoc 等随 Prism.DryIoc 传递。`WPF-UI` 已由 Desktop 直接使用（FluentWindow/Button/TextBox），所以 M0-04b 起在 Desktop 也显式声明同一个中央版本，不再仅靠 UI 项目的传递引用。
 - `ForgeLine.UI.Tests` 只引用 `ForgeLine.UI`；测试包只存在测试输出，不进入 UI 库/宿主的依赖图。当前测试只读取复制到输出目录的色板 XAML，尚未使用 WPF 运行时加载资源字典。
-- `ForgeLine.Infrastructure` 不引用任何项目；直接 NuGet 包只有 Serilog 4.4.2、Serilog.Sinks.File 8.0.0（用于日志，版本由中央文件决定）。它包含只读基础配置 v1、用户偏好 v1 存储/窗口放置算法、日志初始化/降级与全局异常边界；不引用 UI/WPF/Prism，UI 也不引用它；Desktop 引用它做启动日志/异常边界与偏好存储。`ForgeLine.Infrastructure.Tests` 只引用 Infrastructure 和测试包。
+- `ForgeLine.Infrastructure` 不引用任何项目；直接 NuGet 包只有 Serilog 4.4.2、Serilog.Sinks.File 8.0.0（用于日志，版本由中央文件决定）。它包含只读基础配置 v1、用户偏好 v1 存储/窗口放置算法、日志初始化/降级与全局异常边界、启动计时 `StartupTimer`（无额外包）；不引用 UI/WPF/Prism，UI 也不引用它；Desktop 引用它做启动日志/异常边界/偏好存储/计时。`ForgeLine.Infrastructure.Tests` 只引用 Infrastructure 和测试包。
 - Prism/MediatR/Polly 的正式接入由宿主负责；M0-03c 只建立了 Prism 组合根，MediatR 处理器与 Polly pipeline 尚无真实使用场景，因此还没有注册任何假处理器/假策略。第一次真实使用必须沿用 [ADR-0005](../adr/0005-verified-stack-baseline.md) 的单容器与显式注册规则。
 
 ## 2. 目标依赖方向

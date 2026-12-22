@@ -57,7 +57,7 @@
 
 ## 4. 实测证据
 
-- 自动测试：Infrastructure 72 项（基础配置 33 + 日志/异常 18 + 偏好与窗口放置 21）全部通过；UI 15 项；Debug/Release 共 **87 项**通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。覆盖合法/缺失/默认、字段错误路径、重复/未知字段、BOM/损坏 JSON、不支持版本不覆盖、不可读不覆盖、原子替换/重复替换/无 BOM/无临时文件、无效 v1 首次保存备份、目标文件被锁时保留旧文件、无效 bounds 拒写、窗口居中/裁剪/越界/最大化状态。
+- 自动测试：偏好与窗口放置 21 项；M0-07a 后完整套件 Infrastructure 75 + UI 15 = **90 项** Debug/Release 通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。覆盖合法/缺失/默认、字段错误路径、重复/未知字段、BOM/损坏 JSON、不支持版本不覆盖、不可读不覆盖、原子替换/重复替换/无 BOM/无临时文件、无效 v1 首次保存备份、目标文件被锁时保留旧文件、无效 bounds 拒写、窗口居中/裁剪/越界/最大化状态。
 - 真实 CUA 三次启动：
   1. 无 preferences 时启动 Dark、1280×800；点主题切 Light（`PreferencesSaved Light Normal`）；点最大化后关闭；数据目录出现 `preferences.json` = `Light` + 普通 bounds `(320,116,1280,800)` + `state: Maximized`。
   2. 重启后窗口 bounds 为 `(0,0,1920,1040)`（最大化）且 `Current theme: Light`，Overview 正常；点回 Dark、还原最大化（bounds 回 `(320,116,1280,800)`）并关闭，文件保存 `Dark` + `Normal` + 普通 bounds。

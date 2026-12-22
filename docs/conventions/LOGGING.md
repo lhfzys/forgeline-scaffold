@@ -45,7 +45,7 @@
 
 ## 5. 验证
 
-- `ForgeLine.Infrastructure.Tests` 新增日志/异常/路径测试；M0-06d 后完整 Debug/Release 测试：Infrastructure 72 项 + UI 15 项 = **87 项全部通过**。
+- `ForgeLine.Infrastructure.Tests` 新增日志/异常/路径测试；M0-07a 后完整 Debug/Release 测试：Infrastructure 75 项 + UI 15 项 = **90 项全部通过**。
 - 覆盖：JSON 行/结构化属性/异常字段、`UtcTimestamp` 为 UTC、UTF-8 无 BOM、Warning 级别过滤 Information、六种级别映射、日志目录失败→Trace fallback 不抛、空日志目录 fallback、重复 Dispose、AppPaths 路径。
 - `CI=true dotnet restore ForgeLine.slnx --locked-mode` 通过；Debug/Release 构建 0 警告 0 错误；Desktop/Infrastructure 已实际包含 Serilog 4.4.2、Serilog.Sinks.File 8.0.0。
 - 真实启动 Desktop（CUA 打开/关闭，未改 UI 行为）：在 `%LOCALAPPDATA%\ForgeLine\Logs\forgeline-20261222.log` 实际出现 `ApplicationStarting`、`FileLoggingInitialized`、`ConfigurationLoaded`、`ApplicationExiting`，逐行 JSON、无 BOM，`Properties.UtcTimestamp` 带 `Z`；关闭后无残留进程。

@@ -9,6 +9,7 @@ using ForgeLine.Infrastructure.Configuration;
 using ForgeLine.Infrastructure.Logging;
 using ForgeLine.Infrastructure.Preferences;
 using ForgeLine.Infrastructure.Storage;
+using ForgeLine.Infrastructure.Timing;
 using ForgeLine.UI.Theming;
 using Prism.DryIoc;
 using Prism.Ioc;
@@ -18,6 +19,7 @@ namespace ForgeLine.Desktop;
 
 public partial class App : PrismApplication
 {
+    private readonly StartupTimer _startupTimer = new();
     private readonly AppLogging _logging;
     private readonly GlobalExceptionBoundary _exceptionBoundary;
     private readonly UserPreferencesStore? _preferencesStore;
@@ -29,10 +31,12 @@ public partial class App : PrismApplication
     {
         var configurationPath = AppPaths.GetBaseConfigurationPath(AppContext.BaseDirectory);
         var configuration = BaseConfigurationLoader.Load(configurationPath);
+        _startupTimer.Mark(StartupStage.ConfigurationCompleted);
 
         _logging = AppLoggingFactory.Create(
             AppPaths.TryGetLogDirectory(),
             configuration.Value.Logging.MinimumLevel);
+        _startupTimer.Mark(StartupStage.LoggingStarted);
         _exceptionBoundary = new GlobalExceptionBoundary(_logging.Logger, _logging.Dispose);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
@@ -57,11 +61,15 @@ public partial class App : PrismApplication
                 _logging.Logger);
             LogPreferences(preferencesLoad);
         }
+
+        _startupTimer.Mark(StartupStage.PreferencesCompleted);
+        _startupTimer.Mark(StartupStage.AppInitialized);
     }
 
     protected override Window CreateShell()
     {
         ApplyStoredTheme();
+        _startupTimer.Mark(StartupStage.ThemeApplied);
         return Container.Resolve<MainWindow>();
     }
 
@@ -70,10 +78,13 @@ public partial class App : PrismApplication
         _themeService = new ThemeService(Resources);
         containerRegistry.RegisterInstance(_themeService);
         containerRegistry.RegisterInstance(_preferences);
+        containerRegistry.RegisterInstance(_startupTimer);
+        containerRegistry.RegisterInstance(_logging.Logger);
         containerRegistry.RegisterSingleton<MainWindowViewModel>();
         containerRegistry.RegisterSingleton<MainWindow>();
         containerRegistry.RegisterForNavigation<OverviewView>(NavigationRoutes.Overview);
         containerRegistry.RegisterForNavigation<DeviceCenterView>(NavigationRoutes.DeviceCenter);
+        _startupTimer.Mark(StartupStage.ContainerRegistered);
     }
 
     protected override void OnExit(ExitEventArgs e)

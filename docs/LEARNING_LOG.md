@@ -901,3 +901,49 @@ Grid
 - 没有做新的 WPF 主题/导航视觉回归；本步主题切换和 Overview 正常，仅通过 CUA 观察。
 
 **下一步 M0-07a**：定义 T0/T1/T2 和分段启动计时语义，加入轻量单调计时标记，写一次结构化启动汇总（无 PLC 时也成立），不先写未经测量的预算数字；随后 M0-07b 做 Release ≥10 次采样、p50/p95 与预算 ADR。详见 [M0 手册](iterations/M0.md)。
+
+### M0-07a — 启动计时标记、T0/T1/T2 语义与单条 StartupSummary
+
+**这一步回答：不靠启动画面或“感觉快”，怎样用低成本、单调时钟的标记测出启动各段，并只在就绪时写一条结构化汇总？**
+
+#### 做了什么
+
+- Infrastructure 新增 `Timing/StartupTimer.cs`：
+  - `StartupStage`：AppStarted、ConfigurationCompleted、LoggingStarted、PreferencesCompleted、AppInitialized、ContainerRegistered、ThemeApplied、ShellConstructed、FirstFrameVisible、InterfaceReady、BackgroundCompleted。
+  - `StartupSummary`（不可变 record，含各阶段从 T0 起的毫秒值、`T0StartedAtUtc`、`T0ToT1Ms`、`T0ToT2Ms`）。
+  - `StartupTimer`：默认 `Stopwatch.GetTimestamp/Stopwatch.Frequency` 与 UTC 开始时间；内部构造函数可注入假时间戳/频率/UTC（测试用）；首次标记某阶段后重复标记不覆盖；未标记阶段为 null；`Snapshot()` 在锁内取一致快照。
+- Host 接线：
+  - `App` 第一个字段 `StartupTimer` 对象创建时取 T0（App 构造期最早可观测点，**不含 OS 进程创建/host/进入 App 前 JIT**）；在配置/日志/偏好/App 构造结束、`RegisterTypes` 结束、`CreateShell` 主题确认后、`MainWindow` 构造结束分别 Mark。
+  - `RegisterTypes` 将 `StartupTimer` 和 `Serilog.ILogger` 注册到容器，`MainWindow` 注入。
+  - `MainWindowViewModel` 在首次 `Overview` 导航成功（`NavigationResult.Result == true`）后触发 `InitialNavigationCompleted`。
+  - `MainWindow` 订阅 `ContentRendered` 第一次发生时记 T1（`FirstFrameVisible`）；T1 与初始导航成功都完成后，通过 `Dispatcher.BeginInvoke(..., DispatcherPriority.ApplicationIdle)` 记 T2（`InterfaceReady`），并在同一时刻记 `BackgroundCompleted`（M0 无后台，`BackgroundWorkCount=0`）；之后只写一条 `StartupSummary {@StartupSummary} BackgroundWorkCount={BackgroundWorkCount}` 的 Information 日志，不逐点写盘/写日志。
+- 新增《[STARTUP.md](conventions/STARTUP.md)》记录 T0/T1/T2、各阶段、测量口径、本次单次观测和未验证边界。
+- 一个编译细节：Serilog 扩展方法 `Information` 的 `params object?[]` 不能用命名实参 `backgroundWorkCount:`，改为位置参数传入；未引入新包。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 单测 | 新增 `StartupTimerTests` 3 项：所有阶段毫秒换算/缺失 null/首标记优先、4000Hz 换算、非法频率拒绝。Infrastructure 75/75 + UI 15/15，合计 **90 项**，Debug/Release 全通过 |
+| 构建/还原 | Debug/Release 0 警告 0 错误；`CI=true --locked-mode` 通过；无本地 bin/obj |
+| Release 实际启动（CUA 打开并关闭，Normal/Dark 偏好） | 日志 `StartupSummary` 事件一次，`BackgroundWorkCount=0`；`Properties.StartupSummary` 包含全部字段与 T0Utc；每次启动一条（两次 Release 启动各一条，无重复） |
+| 本次单次值（不是预算结论） | Config 71.8 ms、Logging 143.9 ms、Preferences 178.8 ms、AppInitialized 179.0 ms、ContainerRegistered 542.9 ms、ThemeApplied 572.0 ms、ShellConstructed 806.6 ms、**T0ToT1≈1096.9 ms**、**T0ToT2≈1136.2 ms**、BackgroundCompleted≈1136.2 ms；`T0StartedAtUtc=2026-12-22T09:42:59.5968916Z` |
+| 口径限制 | T0 为 App 内构造起点，不含 OS 进程创建/host/JIT；T1 是首次 `ContentRendered`；T2 是 T1+初始 Overview 导航成功后的 ApplicationIdle 回调（主界面就绪代理）；一次冒烟不是冷/热分类，不是 p50/p95，不能据此改预算/宣称达标 |
+| 日志级别边界 | StartupSummary 在 Information 级别；若 `logging.minimumLevel` 设为 Warning 或以上，汇总会被过滤；M0-07b 采样需用默认 Information 配置并注明 |
+
+#### 要理解的概念
+
+1. **单调计时 > 墙上时钟**：从 T0 起的所有耗时用 `Stopwatch` 频率换算，不受系统时间调整影响；`T0StartedAtUtc` 只用于对齐 UTC。`StartupTimer` 接受假时间戳/frequency 是为了不靠 sleep 测逻辑。
+2. **T0 的边界必须诚实**：代码只能从 App 对象构造开始计时；OS 进程创建、host 和 JIT 在它之前。M0-07b 若需要外部完整口径，要用外部启动器/Process.Start 采样，不能偷换 T0 定义。
+3. **T1/T2 是代理指标**：T1 是首帧渲染事件；T2 要求 T1 与初始导航成功，再等 UI 调度器到 ApplicationIdle，代表可交互就绪；M0 无后台，BackgroundCompleted 与 T2 同步且明确 `BackgroundWorkCount=0`，不冒充 PLC 后台启动耗时。
+4. **只在结束时写一条汇总**：各标记只做一次内存锁内 `Timestamp` 记录；在 T2 后做一次 `Snapshot()` + 一条 JSON 日志，避免逐点日志本身扰动启动计时。
+5. **单次冒烟 ≠ 基线**：M0-07a 仅证明埋点/输出正确。至少 10 次 Release、冷/热分类、p50/p95 环境说明与预算 ADR 是下一微步骤 M0-07b，不能提前宣布 1.5 s/3 s 达标。
+
+#### 本步没有验证/未包含什么
+
+- 未做 ≥10 次采样、p50/p95、冷/热启动分类、预算 ADR 或优化；未测量 OS 进程创建到 App 构造的外部队列。
+- 未做 UI 线程 >100 ms 阻塞的 ETW/dotnet-trace 专项；未验证无监控工具/卸载字段的其他环境。
+- 未实现 PLC/后台服务就绪阶段；BackgroundCompleted 仅记录“无后台工作”的同刻状态。
+- 本步真实 Release 启动再次验证了偏好让窗口恢复，但启动自动化窗口/鼠标拖动等仍沿用之前未验证边界；Dispatcher 异常注入未做。
+
+**下一步 M0-07b**：在 Release 条件下目标机器测 ≥10 次，按默认配置与冷/热场景记录 T0→T1/T2 和分段，汇总 p50/p95 并在目标机器条件说明后写启动预算 ADR；必要时补外部进程创建计时口径。详见 [M0 手册](iterations/M0.md)。

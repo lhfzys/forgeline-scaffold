@@ -15,6 +15,7 @@ public sealed class MainWindowViewModel : BindableBase
     private readonly UserPreferencesCoordinator _preferences;
     private string? _currentRoute;
     private bool _isContentPlaceholderVisible = true;
+    private bool _initialNavigationCompleted;
 
     public MainWindowViewModel(
         ThemeService themeService,
@@ -67,6 +68,8 @@ public sealed class MainWindowViewModel : BindableBase
 
     public DelegateCommand<string> NavigateCommand { get; }
 
+    public event Action? InitialNavigationCompleted;
+
     public void InitializeNavigation()
     {
         Navigate(NavigationRoutes.Overview);
@@ -95,6 +98,12 @@ public sealed class MainWindowViewModel : BindableBase
         RaisePropertyChanged(nameof(PageSubtitle));
         RaisePropertyChanged(nameof(IsOverviewActive));
         RaisePropertyChanged(nameof(IsDeviceCenterActive));
+
+        if (route == NavigationRoutes.Overview && !_initialNavigationCompleted)
+        {
+            _initialNavigationCompleted = true;
+            InitialNavigationCompleted?.Invoke();
+        }
     }
 
     private void ToggleTheme()
