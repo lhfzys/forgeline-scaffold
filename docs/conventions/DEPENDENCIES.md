@@ -1,6 +1,8 @@
 # 项目依赖边界
 
-> 状态：M0-04b 后的当前实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+> 状态：M0-05b 后的实际边界 + M0-06a 决策（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+
+**已决定但尚未创建（ADR-0006）**：`platform/infra/ForgeLine.Infrastructure` 将是 `net10.0`、无 WPF/Prism/UI 依赖的项目，承载配置/偏好 JSON 存储、原子文件写入与日志初始化；`ForgeLine.Desktop` 引用它，`ForgeLine.UI` 不引用它也不读文件。Serilog/Serilog.Sinks.File 只在后续 M0-06c 实际加入后才进入依赖图，当前仍无这些包。
 
 ## 1. 当前项目图
 

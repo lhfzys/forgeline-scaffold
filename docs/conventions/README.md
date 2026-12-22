@@ -13,5 +13,5 @@
 
 - `STARTUP.md`：首屏关键路径、计时标记、启动预算和测量方法（M0-07）。
 - `UI_THEME.md` 的控件验收矩阵在 M2 继续补充。
-- `ERROR_HANDLING.md` / `LOGGING.md`：错误边界、日志字段和真机诊断规范（M0-06 起）。
+- 配置/偏好/日志的边界先见 [ADR-0006](../adr/0006-settings-preferences-and-logging.md)；实现与实测后再落盘 `CONFIG.md` / `LOGGING.md` / `ERROR_HANDLING.md`（M0-06b 起）。
 - `PLC.md`：连接状态、质量、读重试/写不重试及现场验收（M1）。

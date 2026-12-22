@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-05 已完成；下一步 M0-06a 配置、用户偏好与日志的最小边界 ADR**。Desktop 已有 WPF-UI `FluentWindow` + `ui:TitleBar`（原生拖拽命中区、三窗口按钮）、左侧 `NavigationView`、页头、`ContentRegion` 与两个占位页；菜单 Command 请求唯一 Prism 导航，导航成功后才更新选中态；默认深色且可运行时切换。尚无业务、配置/日志/偏好或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-06a 已完成；下一步 M0-06b 创建 `ForgeLine.Infrastructure` 并实现只读基础配置 v1 的模型、校验与测试**。配置/偏好/日志边界已由 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md) 决定，但尚未创建 Infrastructure 或写配置/偏好/日志实现。Desktop 已有主题/可导航 Shell（WPF-UI `FluentWindow` + `TitleBar`、两个占位页经 Prism 切换）；尚无业务、配置/日志/偏好或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -69,6 +69,7 @@ templates/                              模块模板；M2 验证后再固化
 - 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。主题偏好持久化/跟随系统尚未实现，属于 M0-06/后续。
 - Shell 的 WPF-UI `FluentWindow` 必须保留 `ExtendsContentIntoTitleBar="True"` 与带 `ShowMinimize/ShowMaximize/ShowClose` 的 `ui:TitleBar`（M0-05a 已验证）；没有它就没有窗口按钮和可拖动的标题栏命中区。Prism 的 `ContentControlRegionAdapter` 要求 Region 宿主的 `Content` 初始为空：`ContentRegionHost` 保持空，静态占位放独立覆盖层（详见 [SHELL.md](docs/conventions/SHELL.md)）。
 - WPF-UI `NavigationViewItem` 只做菜单外观：**不设置 `TargetPageType`**（否则 WPF-UI 会调用自带 `NavigateInternal`），通过 `Command` 发起 Prism `RequestNavigate`；菜单 `IsActive` 只由 Prism 导航成功结果（`NavigationResult.Result == true`）回写，不能在点击时先行改变选中态。首次成功导航后隐藏 `ContentPlaceholder`；同一路由重复激活不重复导航。当前没有返回/前进 UI 或 WPF-UI 导航服务。
+- 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。该 ADR 目前只是决策，没有实现或验证过这些能力。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -81,6 +82,7 @@ templates/                              模块模板；M2 验证后再固化
 - MediatR 与 Prism 共用同一个 DryIoc 容器：把 DryIoc 容器本身注册为 `IServiceProvider`，显式注册 `IMediator` 和所需的请求处理器；不建第二套 Microsoft DI 容器，不调用默认 `AddMediatR` 做全程序集扫描（M0-02e 已验证该路径）。Polly 用 `ResiliencePipelineBuilder` 按操作显式建管道；写操作仍不得自动重试。
 - NuGet 版本统一由仓库根 `Directory.Packages.props` 中央管理（中央包管理），项目里的 `PackageReference` 不写 `Version`；新增/升级包只改中央版本文件并记录理由/许可。正式仓库的中央文件、`Directory.Build.props`（警告按错误、nullable、锁文件）与 `.editorconfig` 已在 M0-03a 落盘；细则见 [BUILD.md](docs/conventions/BUILD.md)。
 - M0-03b 首次真实验证：`ForgeLine.UI` 的 `packages.lock.json` 已入库（WPF-UI 4.3.0 + 传递 WPF-UI.Abstractions 4.3.0）；`CI=true` 下 `dotnet restore --locked-mode` 通过；以后每个正式项目的锁文件也必须提交。
+- ADR-0006 选定的日志基线是 `Serilog 4.4.2` + `Serilog.Sinks.File 8.0.0`（NuGet 元数据已查：Apache-2.0、net10.0 目标）。**尚未加入中央包管理/锁文件/构建**；M0-06c 实际加入并验证后才算正式依赖基线，不得提前写“已验证/已使用”。
 - WPF-UI 集成注意：临时/测试项目根命名空间不要以 `.Wpf` 结尾，否则生成的 `Wpf.Ui.*` 会被解析到项目子命名空间；正式 `ForgeLine.UI`/`ForgeLine.Desktop` 不受此影响。
 - S7 协议库未定；M1 比较验证 1512 真机兼容性、类型/批量读、错误语义、维护状态与许可后再定版。
 - 新增依赖必须说明用途、许可和为什么现有依赖不够；升级主版本前先查许可和兼容性，并记录 ADR。
@@ -102,7 +104,7 @@ templates/                              模块模板；M2 验证后再固化
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-06a：先落盘配置、用户主题/窗口偏好与日志的最小边界 ADR**（文件位置/格式、归属项目、只读配置与可写偏好的分离、校验错误与原子保存策略、日志/全局异常边界、首屏顺序）；先决定边界，再拆实现步骤；不要提前选未验证的日志库或把配置写进 UI/UI 库。
+- 下一步是开发计划中的 **M0-06b：创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`，无 WPF/Prism）与 `ForgeLine.Infrastructure.Tests`，实现只读基础配置 v1 的模型、默认值、严格校验、字段级错误与测试**；不接 Desktop、不写用户偏好、不添加日志包。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

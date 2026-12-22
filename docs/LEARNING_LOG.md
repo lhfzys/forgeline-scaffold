@@ -668,3 +668,55 @@ Grid
 - 没有主题/窗口偏好持久化、业务数据/图表、设备连接或正式自动化窗口测试。
 
 **下一步 M0-06a**：先落盘配置、用户偏好与日志的最小边界 ADR（文件位置/格式、归属项目、只读配置与可写偏好分离、校验与原子保存、日志/全局异常边界），再拆实现微步骤。详见 [M0 手册](iterations/M0.md)。
+
+### M0-06a — 配置、用户偏好与日志边界 ADR（只决策，不写实现）
+
+**这一步回答：配置、用户偏好、日志应该分别写到哪里、由哪个项目拥有、坏输入怎么退、什么算日志/异常的正确边界？**
+
+本次只新增/更新文档，没有创建 `ForgeLine.Infrastructure`，没有写任何配置/偏好/日志代码，也没有把 Serilog 加进包文件。
+
+#### 做了什么
+
+- 新增 [ADR-0006](adr/0006-settings-preferences-and-logging.md) 并更新 [ADR 索引](adr/README.md)：Accepted，明确这是 M0-06 的边界决定，不是实现验收。
+- 更新 [M0 手册](iterations/M0.md) 与 [开发计划](DEVELOPMENT_PLAN.md)：M0-06 拆成 06a（本步，已完成）、06b（Infrastructure + 只读基础配置 v1，下一步）、06c（日志/异常边界）、06d（偏好原子存储 + Host 首屏应用/真实 CUA）。
+- 更新 AGENTS/README/SCAFFOLD/依赖约定/规范索引里的当前状态；写明“日志选型已决策但包尚未加入/验证”。
+- 只读查看了参考目录中配置文件/项目文件名，没有修改或复制；关键规则来自本仓库计划和 AGENTS。
+
+#### 关键决定
+
+| 题目 | 决定 |
+|---|---|
+| 归属 | M0-06b 创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`，无 WPF/Prism/UI）；拥有 JSON 配置/偏好存储、原子文件写入、日志初始化；Desktop 是唯一组合根；UI 不读文件。 |
+| 只读基础配置 | `<AppContext.BaseDirectory>/config/forgeline.json`；应用永不改写。v1 仅 `schemaVersion: 1` 和可选 `logging.minimumLevel`（默认 `Information`）。 |
+| 用户偏好 | `%LOCALAPPDATA%\ForgeLine\preferences.json`（不写安装目录/repo/artifacts）。v1：`theme` 为 `Dark`/`Light`（默认 Dark），`window` 包含普通态 `left/top/width/height` 与 `Normal`/`Maximized`（默认 1280×800、Normal）。 |
+| 格式/校验 | UTF-8 无 BOM、camelCase、2 空格缩进 JSON；用内置 `System.Text.Json`；未知字段/未知版本/枚举大小写错误都按错误处理；字段错误定位 `file` + `jsonPath`/解析行位置；预期非法输入走结果对象，不抛异常。 |
+| 无效文件 | 缺失 → 默认值且不报错；读取/解析/schema/字段失败 → **整份**回退默认，原文件保留，Shell 仍打开。偏好未知/newer schemaVersion 或不可读 → 不自动覆盖；损坏 v1 在首次保存前先保留 `preferences.invalid-<UTC>.json` 备份，备份失败则拒绝保存。 |
+| 原子保存 | 同目录唯一临时文件 → 写完整 JSON/磁盘 flush → 目标存在用 `File.Replace`，不存在用 `File.Move`；失败清理临时文件并保留旧目标；完整快照、串行化写；不在拖动/缩放事件逐帧写盘；M0 不处理多进程合并。 |
+| 日志选型 | 预定 `Serilog 4.4.2` + `Serilog.Sinks.File 8.0.0`（NuGet 元数据核查：Apache-2.0、都有 `net10.0` 目标、后者依赖前者）；M0-06c 才加入/还原/构建验证。M0 不引入 Microsoft.Extensions.Logging 宿主/第二容器。 |
+| 日志文件 | `%LOCALAPPDATA%\ForgeLine\Logs\forgeline-.log`；每行 JSON 事件、UTC 时间/级别/模板/结构化属性；按天 + 10 MiB 滚动，保留 14 个文件；最小级别来自基础配置；日志失败降级 Trace，不阻塞/不击穿应用。 |
+| 日志边界 | 只记少量生命周期/配置结果/异常；不记完整偏好、凭证/令牌/连接串；不逐周期记录正常轮询值（M1 规则）。 |
+| 全局异常 | `DispatcherUnhandledException`：记录后一次简短提示，非零退出，不继续未知 UI 状态；`AppDomain.UnhandledException`：尽力同步 flush，不保证可恢复；`UnobservedTaskException`：记录所有异常并 `SetObserved`，不弹窗/不终止 UI。 |
+| 启动顺序 | App 最早装 logger/异常边界 → 只读基础配置 → 用户偏好（无效回退）→ 建容器/Shell → 首帧前应用主题和验证过的窗口 bounds → Shell 可见/记录 ShellReady → 之后才 PLC/采集（目前无）。 |
+
+#### 验证结果
+
+- 本步只改 Markdown：ADR/索引/计划/AGENTS 等；没有生产代码/包文件变化，所以没有把重新构建/运行测试当作本步证据；M0-05 的构建/测试结果保持上一步记录。
+- 查阅 NuGet 元数据：Serilog 最新 stable 4.4.2、Serilog.Sinks.File 8.0.0，license 字段均 `Apache-2.0`，target 包含 `net10.0`；Sinks.File 8.0.0 的 net10 依赖 Serilog 4.4.2。**仅元数据，未下载包到仓库/未锁文件/未编译。**
+- 文档本地链接与 `git diff --check`（完成后执行）。无运行时/无 CUA 验证：本步没有 UI 行为改动。
+
+#### 要理解的概念
+
+1. **部署默认值与用户状态分开**：基础配置随程序发布且只读，用户偏好属于用户，写 `%LOCALAPPDATA%`；把可写偏好/日志写进安装目录会在 `Program Files` 或跨用户环境失效，也会让配置和用户状态互相污染。
+2. **schemaVersion + 严格校验是兼容策略**：先固定 v1；未知字段/错误大小写要报错而不是默默忽略，否则拼写错误会变成“配置没生效”的幽灵问题；未来新增字段/结构必须升版本并更新测试/ADR。
+3. **预期错误用结果对象，不抛**：文件缺失/格式错误是可恢复输入，返回 defaults+errors；IO 失败/未处理异常才走日志与全局边界。UI 应能读到“`$.window.width` 必须 ≥ 1040”这种定位信息，而不是只看“配置无效”。
+4. **原子替换不是 `File.WriteAllText` 覆盖**：先写同目录临时文件、验证可用，再 `File.Replace`/`File.Move`；中断或失败时旧文件还在，避免半截 JSON。损坏文件先备份再写，是“可恢复”与“不静默丢证据”的折中。
+5. **日志是基础设施，不能反向依赖 UI**：Serilog 只在 Infrastructure/Host 配置；UI 库不知道文件路径/JSON/logger。以后模块要用日志时，通过被允许的公共契约，而不是引用 Infrastructure 实现或 Serilog。
+6. **全局异常边界不是“全局吞异常”**：只对未观察任务异常 SetObserved；UI 线程未知异常要记录、提示并退出；致命/无法恢复的进程异常要 flush 后让系统终止（或尽力终止），不能继续假装正常。
+
+#### 本步没有验证/未包含什么
+
+- 所有实现都未开始：没有 Infrastructure 项目/程序集、JSON store、原子写、备份、Serilog 包/文件日志、异常处理、首屏前主题/窗口应用、关窗保存或自动化测试。
+- `Serilog` 等包只核对了 NuGet 元数据，未加入中央版本、未生成锁文件、未还原/编译；M0-06c 若发现兼容问题要记录并重决策。
+- 多显示器/混合 DPI 的窗口 bounds 恢复、单实例互斥、UI 非阻塞保存提示、日志目录不可写的完整降级，仍列为后续实现/未验证。
+
+**下一步 M0-06b**：创建 `platform/infra/ForgeLine.Infrastructure`（`net10.0`）与 `ForgeLine.Infrastructure.Tests`，实现只读基础配置 v1（默认值/严格校验/字段级错误/测试）；不接 Desktop、不写偏好、不添加日志包。详见 [M0 手册](iterations/M0.md)。

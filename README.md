@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-05 已完成。** `ForgeLine.UI` 包含 30 个语义 brush token 的深/浅色板、15 项键一致/对比度测试与 `ThemeService`；`ForgeLine.Desktop` 是带 WPF-UI `TitleBar` 的 Shell：标题栏有原生拖拽命中区（`HTCAPTION`）与已实测的最小化/最大化/关闭按钮；菜单、页头、主题入口正常，`ContentRegion` 由唯一 Prism 导航承载 `OverviewView` / `DeviceCenterView` 两个占位页，选中态和页头只随导航成功结果更新。默认深色并可运行时切浅色。尚无业务、配置/日志/偏好或 PLC 连接；下一步 M0-06a 确定配置/偏好/日志边界。
+**M0-06a 已完成（边界决策，不是实现验收）。** [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md) 已确定配置、用户偏好与日志的归属、路径、JSON v1、原子保存和异常边界；尚未创建 Infrastructure、写配置/日志代码或加入 Serilog。M0-05 的主题/可导航 Shell 仍可构建运行：`ForgeLine.Desktop` 有 WPF-UI `TitleBar`（原生拖拽命中区、最小化/最大化/关闭按钮）、`ThemeService` 深浅切换、两个经唯一 Prism 导航切换的占位页；尚无业务、配置/日志/偏好或 PLC 连接。下一步 M0-06b 创建 `ForgeLine.Infrastructure` 与基础配置 v1。
 
 ## 先读哪些文档
 
@@ -17,6 +17,7 @@
 5. [ADR 索引](docs/adr/README.md)：已经落盘的关键决策。
 6. [学习记录](docs/LEARNING_LOG.md)：每个微步骤做了什么、验证结果、应理解的概念与未验证边界。
 7. [主题与语义颜色约定](docs/conventions/UI_THEME.md)：色板 token、对比度门槛与资源键检查规则。
+8. [配置、用户偏好与日志边界 ADR](docs/adr/0006-settings-preferences-and-logging.md)：JSON v1、原子保存、Serilog 边界与全局异常（实现待后续）。
 
 ## 公司电脑 / 家里电脑切换
 
