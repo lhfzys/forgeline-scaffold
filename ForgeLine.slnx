@@ -1,2 +1,6 @@
 <Solution>
+  <Folder Name="/platform/" />
+  <Folder Name="/platform/ui/">
+    <Project Path="platform/ui/ForgeLine.UI/ForgeLine.UI.csproj" />
+  </Folder>
 </Solution>

@@ -304,3 +304,62 @@
 - 本步只写正式仓库根，不创建项目、业务代码或测试工程。
 
 **下一步 M0-03b**：创建 `platform/ui/ForgeLine.UI` WPF 类库骨架，通过中央包管理只引用 WPF-UI，加入 `ForgeLine.slnx`，用真实还原/构建验证基线，并检查项目边界与首个 `packages.lock.json`。详见 [M0 手册](iterations/M0.md)。
+
+### M0-03b — 独立 ForgeLine.UI 类库、中央包管理实测与统一产物目录
+
+**这一步回答两件事：第一，正式项目真的能无版本号地消费中央包管理吗？第二，构建产物能不能都放在仓库根，而不是散落各子项目？**
+
+#### 做了什么
+
+- 在仓库根 [Directory.Build.props](../Directory.Build.props) 增加：
+  - `<UseArtifactsOutput>true</UseArtifactsOutput>`
+  - `<ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>`
+  这样所有正式项目遵循 SDK 的 artifacts 输出布局，但项目之间用项目名隔离。
+- 新建 `platform/ui/ForgeLine.UI/ForgeLine.UI.csproj`：
+  - SDK `Microsoft.NET.Sdk`，`TargetFramework=net10.0-windows`，`UseWPF=true`，默认类库 `OutputType`；
+  - 唯一包引用 `<PackageReference Include="WPF-UI" />`，**无 Version**；
+  - 无任何 `ProjectReference`，不引用 Prism、MediatR、Polly、Core、Contracts、驱动或模块；
+  - `Properties/AssemblyInfo.cs` 只写 WPF 库的资源查找标记 `ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)`，这是以后放主题资源的基础声明，不含业务/主题实现。
+- 用 `dotnet sln ForgeLine.slnx add platform\ui\ForgeLine.UI\ForgeLine.UI.csproj` 加入解决方案；SDK 自动在 `.slnx` 生成 `/platform/` → `/platform/ui/` 解决方案文件夹并挂上项目。
+- 同步更新 [BUILD.md](conventions/BUILD.md)，记录目录规则、实测命令与锁文件。
+
+#### 真实还原与构建结果
+
+| 验证 | 实际结果 |
+|---|---|
+| `dotnet restore ForgeLine.slnx` | 成功，耗时约 2.46 秒；发生真实还原 |
+| 中央包管理 | `.csproj` 没有 `Version`，NuGet 仍解析为顶层 `WPF-UI 4.3.0`，传递 `WPF-UI.Abstractions 4.3.0`；无 Prism/MediatR/Polly/Core/Contracts 依赖 |
+| 锁文件 | 生成 `platform/ui/ForgeLine.UI/packages.lock.json`（version 2，目标 `net10.0-windows7.0`；Direct WPF-UI 4.3.0、Transitive WPF-UI.Abstractions 4.3.0，含 contentHash） |
+| 锁定还原 | 临时设 `CI=true` 后 `dotnet restore ForgeLine.slnx --locked-mode` 成功（0 错误） |
+| Debug 构建 | 0 警告 0 错误；输出 `artifacts/bin/ForgeLine.UI/debug/ForgeLine.UI.dll`（另有 deps.json、pdb） |
+| Release 构建 | 0 警告 0 错误；输出 `artifacts/bin/ForgeLine.UI/release/ForgeLine.UI.dll` |
+| 中间文件 | `artifacts/obj/ForgeLine.UI/debug/`、`.../release/`；项目目录下没有 `bin/`、`obj/` |
+| Git 卫生 | `git check-ignore -v` 确认 `artifacts/bin/...` 与 `artifacts/obj/...` 均被 `artifacts/` 规则忽略；`packages.lock.json` 未被忽略，应入库 |
+| 方案内容 | `.slnx` 只有 `/platform/ui/ForgeLine.UI/ForgeLine.UI.csproj`；无其他项目 |
+
+#### 为什么不在仓库根直接放一个扁平的 `bin/Release`
+
+把所有子项目的产物直接扔进同一个 `bin/Release` 也能启动某些桌面程序，但很快会遇到三类问题：
+
+1. **命名冲突**：不同项目的依赖版本、同名资源或测试程序集可能写到同一文件；后编译的项目覆盖先编译的项目。
+2. **旧文件污染**：共享目录里残留的上一个版本 DLL/资源会让本地“看起来能跑”，干净电脑或 CI 却不一定；清理也很难判断哪些文件属于哪个项目。
+3. **测试/工具混入**：测试宿主、分析器、覆盖率产物与产品发布物混在同一层，不利于打包和发布检查。
+
+所以采用“**集中到仓库根、按项目和配置隔离**”：`artifacts/bin/ForgeLine.UI/debug/`、`artifacts/bin/ForgeLine.UI/release/`。这既满足“不要在子项目里散落 bin”，也避免参考项目式扁平共享目录带来的维护成本。以后发行包或发布目录由 M3 脚本单独生成/选择，不把开发产物目录当发布目录。
+
+#### 本步要理解的概念
+
+1. **包引用 vs 项目引用**：`PackageReference Include="WPF-UI"` 是 NuGet 包依赖；`ProjectReference` 才把另一个本项目程序集连进来。`ForgeLine.UI` 目前只依赖 WPF-UI，没有项目间依赖，因此它天然独立。
+2. **中央包管理真的生效了**：`.csproj` 没有版本号，但 `packages.lock.json` 的 Direct 项和 `dotnet list package` 都指向 4.3.0/4.3.0；这比只看配置文件有效更可靠。锁文件中的 `requested: [4.3.0, )` 是还原记录，实际固定版本由 `resolved` 和 contentHash 给出。
+3. **锁文件与中央版本表是两层保障**：中央表决定选哪个版本，锁文件固定这一次实际还原出的完整图（含传递依赖）。CI 的 locked restore 会阻止“中央表未改但依赖图漂移”。
+4. **SDK artifacts 输出是仓库级配置**：`UseArtifactsOutput` 与 `ArtifactsPath` 在根 props 里，项目只正常编译就自动进 `artifacts/`。项目不要单独再写 `OutputPath` 覆盖，否则会重新分裂输出目录。
+5. **`ThemeInfo` 是 WPF 资源元数据**：它告诉 WPF 主题资源应在哪个程序集里找；`SourceAssembly` 表示本程序集可提供主题资源字典。这里只是为 `ForgeLine.UI` 作为独立 WPF UI 库打基础，具体主题/颜色/控件在 M0-04 才实现。
+
+#### 本步没有验证什么
+
+- `ForgeLine.UI` 目前没有主题资源、控件或具体类，只是可构建的独立类库骨架；不要把它称为“UI 库功能完成”。
+- 没有 Desktop 宿主，因此只验证了类库构建，没有启动界面、运行时资源字典加载或发布。
+- 没有测试项目/CI；`CI=true` 只用于本地验证锁定还原与确定性构建属性。
+- 构建输出为 SDK 默认布局；`artifacts/` 被忽略，换电脑后需通过 restore/build 重建，不随 Git 同步。
+
+**下一步 M0-03c**：创建 `platform/hosts/ForgeLine.Desktop` WPF WinExe 正式宿主骨架，引用 `ForgeLine.UI` 和 Prism.DryIoc/MediatR/Polly.Core，建立最小正式组合根与空壳启动，再做构建和启停冒烟。详见 [M0 手册](iterations/M0.md)。

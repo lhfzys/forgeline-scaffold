@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-03a 已完成；下一步 M0-03b 创建独立的 `ForgeLine.UI` 类库骨架**。仓库、远程、空解决方案、正式构建/中央包管理基线、规划/环境/学习文档与项目技能已建立；仓库外临时 spike 已清理，尚无正式项目或业务代码。验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)，构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-03a/03b 已完成；下一步 M0-03c 创建正式 `ForgeLine.Desktop` 宿主骨架与最小组合根**。仓库、远程、独立 `ForgeLine.UI` 类库、正式构建/中央包管理/统一产物输出基线、规划/环境/学习文档与项目技能已建立；尚无业务功能或 Desktop 项目。验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)，构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -51,6 +51,7 @@ templates/                              模块模板；M2 验证后再固化
 - 驱动只实现契约并使用 Core 中公开的连接原语；不引用 UI、模块、宿主或其它驱动。
 - 模块（Prism `IModule`）只引用 Contracts、UI 和 Prism；不能引用驱动或 `Infrastructure` 实现，不能引用其它模块。
 - `Desktop` 只做组合与 Shell；业务规则、设备逻辑、协议细节和视觉样式分别进入正确项目。
+- **构建产物统一到仓库根 `artifacts/`**：根 `Directory.Build.props` 已启用 `UseArtifactsOutput` 并把 `ArtifactsPath` 指向仓库根；不要在项目级覆盖 `OutputPath`/`BaseOutputPath`/`IntermediateOutputPath`/`ArtifactsPath`，不要改回各子项目内的 `bin`/`obj`。程序集按 `<项目名>/<配置>` 分目录（如 `artifacts/bin/ForgeLine.UI/debug`）；`artifacts/` 不入库，发布路径另行 ADR/脚本确定。不要使用所有项目共用的扁平 `bin/Release`。
 - `MediatR` 负责应用层命令/查询/通知；Prism EventAggregator 只负责 UI/导航消息，不重复承载同一件事。
 - `Polly` 按操作建管道：读可有总时限的重试/退避；写默认一次；连接恢复由设备监督器负责；不层层嵌套超时与重试。
 
@@ -76,6 +77,7 @@ templates/                              模块模板；M2 验证后再固化
 - Polly 基线 8.9.1（BSD-3-Clause）。
 - MediatR 与 Prism 共用同一个 DryIoc 容器：把 DryIoc 容器本身注册为 `IServiceProvider`，显式注册 `IMediator` 和所需的请求处理器；不建第二套 Microsoft DI 容器，不调用默认 `AddMediatR` 做全程序集扫描（M0-02e 已验证该路径）。Polly 用 `ResiliencePipelineBuilder` 按操作显式建管道；写操作仍不得自动重试。
 - NuGet 版本统一由仓库根 `Directory.Packages.props` 中央管理（中央包管理），项目里的 `PackageReference` 不写 `Version`；新增/升级包只改中央版本文件并记录理由/许可。正式仓库的中央文件、`Directory.Build.props`（警告按错误、nullable、锁文件）与 `.editorconfig` 已在 M0-03a 落盘；细则见 [BUILD.md](docs/conventions/BUILD.md)。
+- M0-03b 首次真实验证：`ForgeLine.UI` 的 `packages.lock.json` 已入库（WPF-UI 4.3.0 + 传递 WPF-UI.Abstractions 4.3.0）；`CI=true` 下 `dotnet restore --locked-mode` 通过；以后每个正式项目的锁文件也必须提交。
 - WPF-UI 集成注意：临时/测试项目根命名空间不要以 `.Wpf` 结尾，否则生成的 `Wpf.Ui.*` 会被解析到项目子命名空间；正式 `ForgeLine.UI`/`ForgeLine.Desktop` 不受此影响。
 - S7 协议库未定；M1 比较验证 1512 真机兼容性、类型/批量读、错误语义、维护状态与许可后再定版。
 - 新增依赖必须说明用途、许可和为什么现有依赖不够；升级主版本前先查许可和兼容性，并记录 ADR。
@@ -93,10 +95,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
+- 当前已实测的构建命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`；测试命令在测试项目建立后补入。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-03b：创建独立的 `platform/ui/ForgeLine.UI` WPF 类库骨架**（只引用 WPF-UI、不引用 Prism/领域，加入解决方案并构建）；之后 M0-03c 创建 `ForgeLine.Desktop` 正式宿主。不要复制已删除的临时烟测代码。
+- 下一步是开发计划中的 **M0-03c：创建 `platform/hosts/ForgeLine.Desktop` 正式宿主骨架与最小组合根**（引用 `ForgeLine.UI`、Prism.DryIoc、MediatR、Polly.Core，构建并启动/退出冒烟）；不要复制已删除的临时烟测代码，不提前加入业务模块。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

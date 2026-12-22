@@ -1,6 +1,6 @@
 # 构建与包管理约定
 
-> 状态：M0-03a 已落盘（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
+> 状态：M0-03a/03b 已落盘并经 `ForgeLine.UI` 实际验证（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
 
 ## 1. 三个文件的职责
 
@@ -17,10 +17,21 @@
 - `LangVersion=latest`；`Nullable=enable`；`ImplicitUsings=enable`。
 - `TreatWarningsAsErrors=true`：正式项目默认 0 警告。确实无法从源头消除的第三方生成警告必须记录原因并做**最小范围**的禁止，不允许全仓静默新增 `NoWarn`。
 - `Deterministic=true`；`CI=true` 时启用 `ContinuousIntegrationBuild=true`。CI 中实际构建配置在 M0-08 接入。
-- `RestorePackagesWithLockFile=true`：每个正式项目首次还原会生成并提交 `packages.lock.json`；CI（`CI=true`）使用 `RestoreLockedMode=true`，依赖漂移直接失败，M0-03b 起实际验证。
+- `RestorePackagesWithLockFile=true`：每个正式项目首次还原会生成并提交 `packages.lock.json`；CI（`CI=true`）使用 `RestoreLockedMode=true`，依赖漂移直接失败。`ForgeLine.UI` 已生成首个锁文件，并通过 `CI=true dotnet restore --locked-mode` 实测。
 - `.editorconfig` 的格式/C# 风格多数设为 `suggestion`，不全部作为构建阻断项；编译器警告仍由 `TreatWarningsAsErrors` 处理。以后要升级某条分析器规则，应先用真实项目测量再改。
 
-## 3. 中央包管理
+## 3. 统一构建产物目录
+
+- 全仓用 SDK 的 `UseArtifactsOutput=true`，并把 `ArtifactsPath` 指到仓库根 `artifacts/`。项目自己的源文件、`.csproj`、`packages.lock.json` 留在项目目录，`bin/`、`obj/` **不落在各子项目里**。
+- 实际布局（`ForgeLine.UI` 已验证）：
+  - 程序集：`artifacts/bin/ForgeLine.UI/debug/`、`artifacts/bin/ForgeLine.UI/release/`
+  - 中间文件：`artifacts/obj/ForgeLine.UI/debug/`、`.../release/`
+  - 打包/发布产物以后分别进 `artifacts/pack`、`artifacts/publish`，由 M3 发布脚本决定，不手工另起目录。
+- **不要让所有项目共用一个扁平的 `bin/Release`**。那样多个项目的依赖、测试宿主和旧文件会混在一起，容易互相覆盖或因残留文件产生“本地能跑、干净机器不能跑”。统一放在仓库根，但按项目名和配置分子目录。
+- `artifacts/` 已被 `.gitignore` 忽略，不提交；需要清理时用 `dotnet clean ForgeLine.slnx` 或删除 `artifacts/`。项目级一般不得覆盖 `OutputPath`/`BaseOutputPath`/`IntermediateOutputPath`/`ArtifactsPath`；确需特殊输出要先写 ADR。
+- 发布/运行入口要使用明确的产物目录（如以后 `artifacts/publish/ForgeLine.Desktop/...`），不依赖旧的子项目 `bin` 或参考项目的 `bin/Release` 路径。
+
+## 4. 中央包管理
 
 - 正式项目的 `<PackageReference Include="..." />` **不写 `Version`**；版本只在仓库根 `Directory.Packages.props` 的 `<PackageVersion>` 中出现。
 - 只登记当前项目真正使用的顶层包；传递依赖由其父包和 `packages.lock.json` 固定，不在项目里重复写。M0-02 已验证的顶层基线：
@@ -34,7 +45,7 @@
 
 MediatR 不升到改为 RPL/商业许可的新版本；Prism 保持 8.1.97，Prism 9 需新 ADR 与明确许可。其他包（测试、工具）真正引入时再加中央版本并注明用途/许可。
 
-## 4. 新增、升级与临时验证
+## 5. 新增、升级与临时验证
 
 1. 先在 ADR/任务中说明需求与许可；只加实际需要的包。
 2. 修改 `Directory.Packages.props` 中唯一的 `PackageVersion`；项目只改无版本的 `PackageReference`。
@@ -42,6 +53,22 @@ MediatR 不升到改为 RPL/商业许可的新版本；Prism 保持 8.1.97，Pri
 4. 一包或一组兼容升级一次提交，不把大版本升级与无关功能混在一起；同步许可清单。
 5. spike 可以放仓库外，但临时目录/临时 `Directory.Packages.props` 不进入正式仓库；结论写 ADR 后清理临时物。
 
-## 5. 常用命令（M0-03b 起有项目后生效）
+## 6. 实测过的常用命令
 
-目前正式解决方案仍为空，构建会给出“找不到可还原的项目”的预期警告。M0-03b 创建首个项目后，本文件与 README 将补入实测过的还原、构建、测试命令；不提前写未经验证的脚本。
+在仓库根执行：
+
+```powershell
+dotnet restore ForgeLine.slnx
+dotnet build ForgeLine.slnx -c Debug
+dotnet build ForgeLine.slnx -c Release
+```
+
+M0-03b 对 `ForgeLine.UI` 的 Debug/Release 构建均为 0 警告 0 错误；输出见第 3 节。CI 锁定还原可显式验证：
+
+```powershell
+$env:CI = 'true'
+dotnet restore ForgeLine.slnx --locked-mode
+Remove-Item Env:CI
+```
+
+测试命令在首个测试项目建立并实跑后再补入；不要假设脚本或测试项目已经存在。
