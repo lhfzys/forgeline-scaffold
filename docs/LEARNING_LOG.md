@@ -537,3 +537,64 @@ WPF 编译是否接受这些资源由 `dotnet build`（BAML 产物）验证；�
 - 没有把 ThemeService 做成可单测的纯逻辑组件，也没有线程/并发切换压力测试；当前仅 UI 线程按钮路径。
 
 **下一步 M0-05a**：把占位窗口换为真正 Shell 的静态布局骨架——WPF-UI `NavigationView` 左侧菜单外观、页头、内容 Region 空槽、主题入口；先固定两项占位菜单，不接页面跳转。详见 [M0 手册](iterations/M0.md)。
+
+### M0-05a — Shell 静态布局、可拖动标题栏、窗口控制按钮与 Region 空槽
+
+**用户反馈**：M0-04b 的窗口没有最小化/最大化/关闭按钮，也不能拖动。根因是只把窗口换成 `ui:FluentWindow`，却没有提供 WPF-UI 的 `ui:TitleBar`——`ExtendsContentIntoTitleBar="True"` 隐藏原生标题栏后，窗口 chrome 需要我们自己放 `TitleBar`。本次把它与 Shell 布局一起补齐。
+
+#### 做了什么
+
+- [MainWindow.xaml](../platform/hosts/ForgeLine.Desktop/Views/MainWindow.xaml) 从 M0-04b 的演示卡片换成静态 Shell：
+  - `ui:FluentWindow`：1280×800、最小 1040×680、`WindowBackdropType="None"`、`WindowCornerPreference="Round"`、`ExtendsContentIntoTitleBar="True"`。
+  - 右侧主区域顶部 44px 放 `ui:TitleBar`：`Title="{Binding Title}"`、`ShowMinimize/ShowMaximize/ShowClose=True`、`ShowHelp=False`、`CanMaximize=True`。它提供拖动命中区与原生窗口控制行为。
+  - 左侧 236px Sidebar（`Surface.Sidebar`）：品牌图标+ForgeLine+INDUSTRIAL WORKSPACE；`WORKSPACE` 小标题；`ui:NavigationView` 固定 `Overview`（`Home24`，`IsActive=True`）与 `Device center`（`DesktopPulse24`）两项；底部当前主题卡片、带图标 `Switch theme` 按钮、`M0-05a · shell layout` 标识。
+  - 主区域：`Operations overview` 页头 + `M0-05a · static layout` 徽标；下面是空的 `ContentControl x:Name="ContentRegionHost"`，挂 `prism:RegionManager.RegionName="ContentRegion"`；旁边 `ContentPlaceholder` 是独立卡片覆盖层（`IsHitTestVisible=False`），显示 “Content region ready”。
+  - 全部自绘颜色使用 `{DynamicResource ForgeLine.Brush.*}`；WPF-UI `TitleBar`/`NavigationView`/`Button` 的控件外观由 WPF-UI 主题负责；主题按钮绑定已有 `ToggleThemeCommand`，默认 Dark。
+- [MainWindowViewModel.cs](../platform/hosts/ForgeLine.Desktop/ViewModels/MainWindowViewModel.cs) 增加静态文案 `PageTitle`、`PageSubtitle`、`StageLabel`、`PlaceholderTitle`、`PlaceholderBody`、`RegionMarker`；仍只有主题服务一个依赖，没有业务数据或导航逻辑。
+- `NavigationView` 当前设置 `IsHitTestVisible="False"`，只是可观感的菜单外观；没有 `TargetPageType`、没有页面/路由、没有导航服务。
+
+#### 首次启动的 Region 崩溃与修复
+
+第一次实际启动直接崩溃，Windows 事件日志中的关键异常是 Prism `ContentControlRegionAdapter` 抛出的 `RegionCreationException`：`ContentControl's Content property is not empty.`。
+
+原因是开始把占位卡片直接写进了挂 `RegionName="ContentRegion"` 的 `ContentControl.Content`。Prism 8.1.97 要求 Region 适配的 `ContentControl` 在创建 Region 时没有内容。修复为：
+
+```text
+Grid
+├─ ContentControl x:Name="ContentRegionHost"   ← 空，挂 Prism RegionName
+└─ Border x:Name="ContentPlaceholder"          ← 静态占位覆盖层，独立于 Region
+```
+
+修复后应用正常启动、Region 创建成功、窗口关闭正常。M0-05b 首次真实导航时必须隐藏/移除占位覆盖层，不能让占位或旧视图盖在新视图上。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 启动/默认外观（CUA） | 窗口 1280×800，标题 `ForgeLine`；Sidebar、两项菜单、页头、Region 占位卡片、标题栏按钮和主题入口全部可见；默认 Dark |
+| 可访问树（CUA） | 可见 `TitleBarMinimizeButton`、`TitleBarMaximizeButton`、`TitleBarCloseButton` 三个 Button；`Overview`/`Device center` 为静态列表项；主题按钮 `Switch to light theme` |
+| 最大化（CUA Invoke） | 窗口 bounds 从 `(320,116,1280,800)` 变为 `(0,0,1920,1040)`（屏幕工作区），布局随之拉伸，无遮挡/剪裁 |
+| 还原（再次 CUA Invoke） | 回到 `(320,116,1280,800)` |
+| 最小化（CUA Invoke） | bounds 为 `(-32000,-32000,160,28)`、`isOnScreen=False`；用 Window 模式恢复为 Normal 后回到原 bounds |
+| 关闭（CUA Invoke） | 调用 `TitleBarCloseButton` 后 `getWindows()` 为空；PowerShell 检查无残留进程 |
+| 主题切换（CUA） | Dark → 点 Switch to light theme → 整个 Shell（侧栏、画布、卡片、徽标、标题栏按钮）变浅；再点回 Dark；标题栏按钮与控件随主题同步 |
+| 拖拽命中（只读 Win32 探查） | 对窗口发 `WM_NCHITTEST`：标题栏局部 (650,20) 与 (400,20) 返回 2 = `HTCAPTION`；侧栏品牌 (200,40) 返回 1 = `HTCLIENT`；最大化按钮区返回 9 = `HTMAXBUTTON`；关闭按钮区返回 20 = `HTCLOSE` |
+| CUA 拖动 | `shellWin.drag([650,20],[760,96])` 返回 dispatched=true，但窗口 bounds 未变化；此环境 `systemInput=false`，CUA 的后台定向拖动不会触发 Windows 非客户区原生拖动。**真实鼠标拖动仍需用户手动确认**，不能把这次后台拖动当作拖动通过证据 |
+| 构建/测试 | Debug/Release 整个解决方案 0 警告 0 错误；15 项色板测试全通过；`CI=true dotnet restore --locked-mode` 通过；没有新增包 |
+
+#### 本步要理解的概念
+
+1. **`FluentWindow` 不等于自动拥有自定义标题栏**：当设置 `ExtendsContentIntoTitleBar=True` 隐藏系统原生标题栏后，必须放 `ui:TitleBar`。它不只是“画三个按钮”，还在窗口 `HwndSourceHook` 中对 `WM_NCHITTEST` 返回 `HTCAPTION`/`HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE`，Windows 因此把该区域当成标题栏来拖动、双击最大化/还原；按钮点击也由 WPF-UI 控件处理。普通 WPF 客户区的 `MouseLeftButtonDown` 通常收不到这类非客户区命中，所以不能只给 Grid 加个鼠标事件。
+2. **窗口 chrome 与页面内容是两层**：`TitleBar` 属于壳的窗口行为；Sidebar/Header/Content 属于应用布局；页面导航不能侵入窗口 chrome。
+3. **Region 宿主不是“带默认内容的 ContentControl”**：Prism `ContentControlRegionAdapter` 把宿主 `Content` 当作 Region 的视图槽；适配时非空会抛异常。占位 UI 要放在 Region 之外（覆盖层），等真正视图导航时再隐藏/撤掉。M0-05a 的启动崩溃正是这个约束的实际验证。
+4. **静态菜单只是外观**：这一微步故意 `IsHitTestVisible=False`。点击菜单切换 WPF-UI 自己的选中状态会提前制造第二套状态源；M0-05b 才启用菜单，且只让它发导航请求，选中态跟随 Prism 导航结果回写。
+5. **自动化边界要诚实**：CUA 能可靠调按钮、读树、截图、做窗口状态切换；但当前 `systemInput=false`，不能真实拖动非客户区。我们用 `WM_NCHITTEST` 命中结果佐证拖拽区，把“实际鼠标拖动”列为待用户手测，而不是伪造已通过。
+
+#### 本步没有验证/没有包含什么
+
+- 没有创建/注册 Overview 或 Device center 页面；没有 Prism 页面导航、路由、选中态回写或返回行为。
+- 没有把静态菜单变为可交互；`NavigationView` 尚未接入任何导航服务（也禁止启用 WPF-UI 自带导航做双路由）。
+- 没有窗口位置/大小持久化、多显示器/高 DPI/键盘焦点全链路验证、响应式布局或真实设备/业务内容。
+- 真实鼠标拖动未由自动化验收，需手测确认标题栏空白处可拖动、窗口按钮行为与各 Windows 版本一致。
+
+**下一步 M0-05b**：创建并显式注册 Overview / Device center 两个占位视图与 Prism 路由；启用菜单，以菜单选择发出唯一 Prism 导航请求，按导航结果回写选中态，并在首次成功导航时隐藏/移除 `ContentPlaceholder`。不启用 WPF-UI 内置导航。

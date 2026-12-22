@@ -82,9 +82,9 @@ Desktop 当前接入：
 
 - [App.xaml](../../platform/hosts/ForgeLine.Desktop/App.xaml) 的合并顺序是：`ui:ThemesDictionary Theme="Dark"` → `ui:ControlsDictionary` → `ForgeLine.UI` 的 `Palette.Dark.xaml`。**默认深色在窗口创建前生效**。
 - App.xaml.cs 的 `RegisterTypes` 创建 `ThemeService(Resources)` 并注册单例；`MainWindowViewModel` 的 `DelegateCommand ToggleThemeCommand` 调用它。
-- 占位窗口是 `ui:FluentWindow`，自绘区域使用 `{DynamicResource ForgeLine.Brush.*}`，示例控件用 `ui:Button`/`ui:TextBox`；所以切换时自有色板与 WPF-UI 控件必须一起变化。
+- M0-05a 的 Shell 是 `ui:FluentWindow` + `ui:TitleBar`，左侧 `NavigationView`、自绘品牌/页头/内容占位全部使用 `{DynamicResource ForgeLine.Brush.*}`，主题按钮在侧栏底部（`ToggleThemeCommand`）；切换时自有色板与 WPF-UI 控件/标题栏按钮一起变化。
 - M0-04b 用 CUA 实际操作验证：初始 `Current theme: Dark`，点击 `Switch to light theme` 后文字/画布/Card/按钮/输入框全部变浅，再点击恢复深色；随后关闭窗口、无残留进程。15 项色板测试、`CI=true --locked-mode` 还原、Debug/Release 构建均通过（0 警告 0 错误）。
-- 当前没有“跟随系统”、重启后记住主题偏好或主题切换动画；默认永远深色，切换不会持久化（M0-06 及以后再做）。
+- 当前没有“跟随系统”、重启后记住主题偏好或主题切换动画；默认永远深色，切换不会持久化（M0-06 及以后再做）。页面渲染与静态菜单的 M0-05a 运行验证见 [SHELL.md](SHELL.md)。
 
 ## 5. 当前未包含
 

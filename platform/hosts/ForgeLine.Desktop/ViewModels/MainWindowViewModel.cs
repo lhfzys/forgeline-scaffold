@@ -16,7 +16,18 @@ public sealed class MainWindowViewModel : BindableBase
 
     public string Title => "ForgeLine";
 
-    public string Subtitle => "Desktop host skeleton · M0-04b theme integration";
+    public string PageTitle => "Operations overview";
+
+    public string PageSubtitle => "Window chrome and shell layout are ready. Prism page navigation arrives in M0-05b.";
+
+    public string StageLabel => "M0-05a · static layout";
+
+    public string PlaceholderTitle => "Content region ready";
+
+    public string PlaceholderBody =>
+        "This is the ForgeLine shell skeleton. Overview and Device center will be hosted in this region through Prism navigation in the next step.";
+
+    public string RegionMarker => "prism:RegionManager.RegionName=\"ContentRegion\"";
 
     public string CurrentThemeText => $"Current theme: {_themeService.CurrentTheme}";
 
