@@ -10,7 +10,7 @@ description: Advance the ForgeLine scaffold by exactly one verified development 
 ## 1. 开始前先恢复事实
 
 1. 确认当前目录在 ForgeLine Git 仓库内，读取 `AGENTS.md`、开发计划中“当前焦点”和对应任务、相关 ADR。
-2. 检查工作区：`git status --short --branch`。如果落后远程且工作区干净，执行 `git pull --ff-only`；有未提交改动时先弄清归属，不覆盖、不顺手提交。
+2. 检查工作区：`git status --short --branch`。如果落后远程且工作区干净，执行 `git fetch origin --prune`，再执行 `git merge --ff-only origin/main`；有未提交改动时先弄清归属，不覆盖、不顺手提交。
 3. 找到唯一的 `[~]` 任务，或按依赖顺序取第一个未完成且可执行的任务。若任务大于一次可验证的小改动，先在对应 `docs/iterations/` 手册里拆出微步骤，不要一次做完整里程碑。
 4. 如果环境变化或刚换电脑，按 `docs/ENVIRONMENT.md` 检查工具；不要复制另一台电脑的 `bin`、`obj`、私钥、用户配置或本地数据目录。
 

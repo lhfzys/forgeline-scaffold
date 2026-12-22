@@ -18,4 +18,9 @@ Prism 8.1.97 的 NuGet 包内 `LICENSE` 经检查为标准 MIT；它是最后的
 
 ## 验证结果
 
-未验证（M0-02 尚未执行）。完成后在此补上日期、实际包版本、构建/运行结果、限制和决策。
+**部分通过，尚未完成整个验证门（2026-12-22）。**
+
+- M0-02c 已通过：临时工程以中央包管理引用 `Prism.DryIoc 8.1.97`，实际传递 `Prism.Wpf 8.1.97`、`Prism.Core 8.1.97`、`DryIoc.dll 4.7.7`、`Microsoft.Xaml.Behaviors.Wpf 1.1.31`；`net10.0-windows` Debug 构建 0 警告 0 错误。
+- `App : PrismApplication` 的 `RegisterTypes`/`CreateShell` 正常启动；`MainWindow` 仅用构造函数接收 `MainWindowViewModel`，VM 再接收 `IGreetingService`；冒烟断言界面 VM 与服务实例都和 `Container.Resolve` 的结果引用一致，说明不是手工 new 的；普通启动可响应、正常退出。
+- 同一窗口的 WPF-UI Dark→Light 回归通过，说明 Prism 宿主与 WPF-UI 当前能共存。
+- **尚未验证**：模块注册/加载、Region、Prism 导航、WPF-UI 菜单与 Prism 导航的选中态同步（M0-02d）；MediatR 12.4.1 与 Polly 8.9.1 在同一组合根注册和解析（M0-02e）。所有通过后，本 ADR 的验证门才算结束。

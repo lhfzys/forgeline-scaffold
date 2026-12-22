@@ -88,3 +88,50 @@
 - 没有把临时工程或其中代码纳入正式解决方案。
 
 **下一微步骤 M0-02c**：在同一个临时工程接入 Prism.DryIoc.Wpf 8.1.97，最小 `PrismApplication`/Shell 和构造函数注入，验证 .NET 10 上启动正常；仍不接模块、MediatR 或 Polly。详见 [M0 手册](iterations/M0.md)。
+
+### M0-02c — Prism 8.1.97 宿主、组合根与构造注入
+
+**这一步只回答：Prism 8.1.97 能不能作为 .NET 10 WPF 应用的启动框架，并真正负责创建窗口、ViewModel 和依赖？**
+
+本次仍未接模块、Region、导航、MediatR 或 Polly，未创建正式项目。临时工程继续位于 `%TEMP%\forgeline-m0-02a-wpf`，程序集名保留 `ForgeLine.Spike.Wpf`，根命名空间为 `ForgeLine.Spike.UiSmoke`。
+
+#### 怎么做的
+
+- 在临时 `Directory.Packages.props` 中只增加一行 `Prism.DryIoc 8.1.97`；`.csproj` 只增加无 `Version` 的 `<PackageReference Include="Prism.DryIoc" />`。没有手写 Prism.Wpf/Core 的版本。
+- `App.xaml` 的根从 `<Application>` 换成 `<prism:PrismApplication>`，删掉 `StartupUri="MainWindow.xaml"`——窗口不再由 XAML 启动 URI 自动创建，而是由 Prism 的 `CreateShell()` 返回。
+- `App.xaml.cs` 继承 `PrismApplication`，只重写两处：
+  - `RegisterTypes(IContainerRegistry)`：注册 `IGreetingService → GreetingService`、`MainWindowViewModel`、`MainWindow` 三个单例。
+  - `CreateShell()`：返回 `Container.Resolve<MainWindow>()`。
+- `MainWindow` 删掉无参构造，只保留 `MainWindow(MainWindowViewModel viewModel)`，构造后把 `viewModel` 赋给 `DataContext`；`MainWindowViewModel` 的唯一构造函数接收 `IGreetingService` 并用它生成欢迎文字。XAML 中标题、说明、欢迎语和组合链都通过 `{Binding ...}` 读取。
+- 冒烟模式 `--smoke-theme` 现在同时检查：窗口的 `DataContext` 是 `MainWindowViewModel`；`DataContext` 与 `App.ResolveViewModelForSmoke()` 返回同一对象；VM 内部的 `IGreetingService` 与 `App.ResolveGreetingServiceForSmoke()` 返回同一对象；然后再做一遍 Dark→Light 回归并截图。
+
+#### 关键结果
+
+| 项 | 结果 |
+|---|---|
+| 中央管理后实际解析的包 | 顶层：Prism.DryIoc 8.1.97、WPF-UI 4.3.0；传递：Prism.Wpf 8.1.97、Prism.Core 8.1.97、DryIoc.dll 4.7.7、Microsoft.Xaml.Behaviors.Wpf 1.1.31、WPF-UI.Abstractions 4.3.0 |
+| Debug 构建 | 还原成功；0 警告、0 错误；无 `TypeLoadException`/`MissingMethodException` |
+| 宿主创建窗口 | 窗口类型 `ForgeLine.Spike.UiSmoke.MainWindow`；标题 `ForgeLine - M0-02c Prism composition smoke` |
+| ViewModel | 类型 `MainWindowViewModel`；`viewModelCameFromContainer=True` |
+| 服务注入 | 欢迎语 `Hello from GreetingService - injected by Prism.DryIoc.`；`greetingServiceCameFromContainer=True` |
+| 普通启动 | 窗口可见、`Responding=True`、`WaitForInputIdle=True`，关闭退出码 0，无残留进程 |
+| 主题回归 | 初始暗色背景 `#FF202020`，切换后亮色背景 `#FFFAFAFA`，`backgroundChanged=True`；最终两张 800×560 截图正文/次要文字可读；烟测退出码 0 |
+
+这次 **0 警告构建 + 实际启动 + 真实数据绑定 + 容器引用一致性 + 主题回归** 共同支持“Prism 8.1.97 在 .NET 10 的本步烟测通过”，但不代表所有 Prism 8 功能都验证过。
+
+#### 本步要理解的概念
+
+1. **谁创建主窗口**：普通 WPF 模板靠 `App.xaml` 的 `StartupUri` 自动创建；Prism 下由 `CreateShell()` 从容器解析 Shell 窗口，窗口所需依赖再由容器按构造函数注入。`StartupUri` 被删除后，启动链才真正经过组合根。
+2. **组合根（composition root）**：应用只在一个地方决定接口用哪个实现、对象生命周期怎样。本步只有 `App.RegisterTypes` 做映射；界面和服务不自己 `new` 依赖。以后换成真实服务，只改组合根/模块注册，不改 `MainWindowViewModel` 的用法。
+3. **依赖注入通过构造函数**：`MainWindow → MainWindowViewModel → IGreetingService` 是可见的对象图。`RegisterSingleton` 让容器里始终是同一实例；冒烟用 `ReferenceEquals` 验证界面拿到的与容器解析到的是同一对象，避免“看起来像注入、其实是 new 的”假通过。
+4. **XAML 绑定与 DataContext**：View 只声明“显示哪个绑定属性”，ViewModel 只提供数据/状态；`DataContext = viewModel` 把两者接上。这里还没有 MVVM 命令、验证或业务逻辑，不能把这次最小绑定当成完整 MVVM 设计。
+5. **Prism 启动框架不等于模块化已经完成**：这一步只验证宿主与 DI；模块是下一微步骤才加入，Region/导航之后才是真正页面扩展的入口。
+
+#### 本步没有验证什么
+
+- 没验证 Prism 模块加载、Region、导航、导航日志/选中态、模块间通信。
+- 没验证 MediatR 12.4.1、Polly 8.9.1 在当前容器中的注册和解析路径。
+- 没验证完整正式项目结构、UI 库项目边界、异常处理/日志或启动性能基线。
+- `IGreetingService`、`MainWindowViewModel` 等只是临时烟测对象，不进入正式命名空间或项目。
+
+**下一微步骤 M0-02d**：在同一个临时工程注册一个最小 Prism 模块，把两个内容放入 Region 并用 Prism 导航切换，验证模块/Region/导航的协作；仍不接 MediatR 或 Polly。详见 [M0 手册](iterations/M0.md)。

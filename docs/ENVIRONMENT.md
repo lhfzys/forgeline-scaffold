@@ -50,7 +50,8 @@
 
 ```powershell
 git status --short --branch
-git pull --ff-only
+git fetch origin --prune
+git merge --ff-only origin/main
 ```
 
 确认工作区干净、在 `main` 且与 `origin/main` 同步，再读 `docs/DEVELOPMENT_PLAN.md` 的当前焦点和对应 ADR。让 AI 助手按项目内的 `forgeline-step` 技能推进（DSH 以 **ForgeLine 仓库根为会话工作目录**时会自动发现 `.agents/skills/forgeline-step/SKILL.md`；未自动加载时可直接让它先读该文件，`AGENTS.md` 也要求单步开始时读取当前手册和技能）。人工开发按同一流程。不要在两台电脑同时改同一个未合并步骤。
