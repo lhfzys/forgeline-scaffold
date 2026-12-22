@@ -95,3 +95,11 @@ dotnet test ForgeLine.slnx -c Release
 ```
 
 M0-07a 后 Debug/Release 测试合计 90 项通过：`ForgeLine.UI.Tests` 15 项（色板键/对比度）、`ForgeLine.Infrastructure.Tests` 75 项（基础配置校验 + 日志/异常边界 + 用户偏好/窗口放置 + 启动计时）。CI 在 M0-08 接入。
+
+M0-07b 实测的启动采样命令（PowerShell 7.5+；默认先 Release 构建、1 次预热 + 12 个有效热启动样本；需要能启动并优雅关闭的桌面会话；脚本结束时恢复用户偏好）：
+
+```powershell
+pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1
+```
+
+它是**热启动**采样，不是系统重启冷启动，也不是目标工控机验收；口径与原始结果见 [STARTUP.md](STARTUP.md) 和 [ADR-0007](../adr/0007-startup-budget.md)。

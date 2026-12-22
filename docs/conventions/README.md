@@ -12,11 +12,11 @@
 - [LOGGING.md](LOGGING.md)：已实现的 Serilog 文件日志、JSON 行格式、配置级别与失败降级（M0-06c）。
 - [ERROR_HANDLING.md](ERROR_HANDLING.md)：WPF Dispatcher / AppDomain / 未观察任务异常边界（M0-06c）。
 - [PREFERENCES.md](PREFERENCES.md)：用户偏好 v1、原子保存/损坏备份、窗口位置校验与首屏主题/窗口应用（M0-06d）。
-- [STARTUP.md](STARTUP.md)：T0/T1/T2、分段计时标记、单条 `StartupSummary` 日志与测量口径（M0-07a；预算与多次采样待 M0-07b）。
+- [STARTUP.md](STARTUP.md)：T0/T1/T2、分段计时标记、单条 `StartupSummary` 日志、采样器与当前开发机热启动基线（M0-07a/07b；目标工控机/冷启动待 M0-07c）。
 
 计划在相关任务中增加的规范：
 
-- `STARTUP.md` 的预算数字与 ≥10 次 Release 采样（M0-07b）。
+- `STARTUP.md` 的目标参考工控机与系统重启冷启动补测（M0-07c）。
 - `UI_THEME.md` 的控件验收矩阵在 M2 继续补充。
 - 配置/偏好/日志的边界见 [ADR-0006](../adr/0006-settings-preferences-and-logging.md) 与已实现的 [CONFIG.md](CONFIG.md) / [LOGGING.md](LOGGING.md) / [ERROR_HANDLING.md](ERROR_HANDLING.md) / [PREFERENCES.md](PREFERENCES.md)。
 - `PLC.md`：连接状态、质量、读重试/写不重试及现场验收（M1）。

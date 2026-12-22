@@ -1,6 +1,6 @@
 # 项目依赖边界
 
-> 状态：M0-07a 后的实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+> 状态：M0-07b 后的实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
 
 ADR-0006 的 M0-06 实现已全部完成并接线：用户偏好 JSON 存储/原子写入在 Infrastructure，首屏偏好应用与保存由 Desktop Host 负责（见 [PREFERENCES.md](PREFERENCES.md)）。
 

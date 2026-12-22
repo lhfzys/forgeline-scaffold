@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-07a 已完成；下一步 M0-07b 在 Release 条件测 ≥10 次启动、汇总 p50/p95 并写预算 ADR**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志/异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)）、用户偏好 v1 原子保存与首屏主题/窗口应用（[PREFERENCES.md](docs/conventions/PREFERENCES.md)）、启动计时标记与单次 `StartupSummary`（[STARTUP.md](docs/conventions/STARTUP.md)）。Desktop 有可导航的两页主题 Shell；尚无业务或 PLC 连接，未实现跟随系统/保存失败 UI 提示，预算尚未校准。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-07a/07b 已完成当前开发机 Release 热启动基线（12 样本，暂定预算见 [ADR-0007](docs/adr/0007-startup-budget.md)）；M0-07 未关闭，下一步 M0-07c 目标参考工控机与系统重启冷启动补测（等待目标机与重启窗口）**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志/异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)）、用户偏好 v1 原子保存与首屏主题/窗口应用（[PREFERENCES.md](docs/conventions/PREFERENCES.md)）、启动计时标记与单次 `StartupSummary`、采样器与热启动基线（[STARTUP.md](docs/conventions/STARTUP.md)）。Desktop 有可导航的两页主题 Shell；尚无业务或 PLC 连接，未实现跟随系统/保存失败 UI 提示；目标机/冷启动预算未验证。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -59,7 +59,7 @@ templates/                              模块模板；M2 验证后再固化
 ## 4. 启动与可靠性不变量
 
 - 首屏关键路径：最小日志 → 读取用户主题/窗口偏好 → 建组合根和 Shell → 应用主题 → 显示可操作界面。之后才启动 PLC 连接、采集或任何后台服务。
-- 启动计时按 [STARTUP.md](docs/conventions/STARTUP.md)：`StartupTimer` 在 App 字段构造时取 T0（单调时钟，不含 OS 进程创建/host/JIT）；T1=首次 `ContentRendered`，T2=T1 与初始 Overview 导航成功后 ApplicationIdle 回调；当前无后台服务，`BackgroundWorkCount=0`。只在 T2 写一条 `StartupSummary`（Information），不逐点日志；M0-07b 未完成前不把单次冒烟当预算，不用未测数字宣称达标。
+- 启动计时按 [STARTUP.md](docs/conventions/STARTUP.md)：`StartupTimer` 在 App 字段构造时取 T0（单调时钟，不含 OS 进程创建/host/JIT）；T1=首次 `ContentRendered`，T2=T1 与初始 Overview 导航成功后 ApplicationIdle 回调；当前无后台服务，`BackgroundWorkCount=0`。只在 T2 写一条 `StartupSummary`（Information），不逐点日志。ADR-0007 仅暂定接受当前开发机 Release 热启动外部启动前→T2 p95≤1500 ms（12 样本 p95 1169.67 ms）；不收紧门槛，冷启动 3000 ms 与目标参考工控机未验证（M0-07c），不把单次冒烟/开发机热启动数当目标机验收。
 - 首屏前不得做数据库备份/迁移、种子数据、报表调度、PLC 连接、历史归档或图表库初始化；启动画面不得用来遮住慢初始化。
 - 不扫描插件目录 DLL，不全局反射扫描全部程序集找处理器，不在启动时构造不可见页面或图表运行时。
 - 设备通信按设备实例串行，不并发访问同一个 S7 会话；超时必须使旧通道失效，不能让遗留调用与下一次调用重叠。
@@ -102,11 +102,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-07a：90/90 通过，其中 UI 15、Infrastructure 75；Release 同样通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-06d 已验证标题 ForgeLine、写日志、保存偏好并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-07a：90/90 通过，其中 UI 15、Infrastructure 75；Release 同样通过）；`pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1`（M0-07b 实测，PowerShell 7.5+；需可关闭的桌面窗口，结束时恢复偏好；默认会先 Release 构建，可加 `-SkipBuild`）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-06d 已验证标题 ForgeLine、写日志、保存偏好并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-07b：在目标机器 Release 条件测 ≥10 次启动，按默认配置文件/冷热场景记录 T0→T1/T2 与分段值，汇总 p50/p95，再按实测校准启动预算 ADR**；单次冒烟（M0-07a）不是基线，不提前宣称预算达标；M0-08 CI 收口在之后。
+- 下一步是开发计划中的 **M0-07c：在目标参考工控机按同样 Release/默认配置/无 PLC 口径测 ≥10 次热启动，并在获授权/可安排系统重启后补测冷启动，复核 ADR-0007 后再关闭 M0-07**；当前没有目标机和重启窗口，不能以开发机热启动基线代替，也不擅自重启；M0-08 CI 收口在 M0-07 关闭后。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

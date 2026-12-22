@@ -1,12 +1,12 @@
-# 启动计时约定（M0-07a）
+# 启动计时与首轮基线约定（M0-07a/07b）
 
-> 状态：M0-07a 已实现计时标记、一次 `StartupSummary` 日志与测试；预算/ADR 与 ≥10 次 Release 采样属于 M0-07b，尚未完成。本文件只定义测量口径，不提前定门槛。
+> 状态：M0-07a 已实现计时标记、一次 `StartupSummary` 日志与测试；M0-07b 已在当前开发机完成 12 个 Release 热启动样本，写了暂定预算 [ADR-0007](../adr/0007-startup-budget.md)。目标参考工控机与冷启动（M0-07c）尚未验证；当前基线不能当作目标机/冷启动验收。
 
 ## 1. 时间点定义
 
 | 标记 | 含义 |
 |---|---|
-| **T0** | `App` 对象的 `StartupTimer` 字段构造时（`App` 构造函数/配置读取之前）取得 `Stopwatch` 单调时间戳，并记录 `T0StartedAtUtc`。**不含 OS 进程创建、apphost/.NET host 启动、`Main` 入口与进入 App 构造前的 JIT**。M0-07b 若需要“从进程创建到 T2”的外部口径，须由启动采样器记录进程启动时间/原始日志另行说明，不能把这里的 T0 冒称 OS 进程开始。 |
+| **T0** | `App` 对象的 `StartupTimer` 字段构造时（`App` 构造函数/配置读取之前）取得 `Stopwatch` 单调时间戳，并记录 `T0StartedAtUtc`。**不含 OS 进程创建、apphost/.NET host 启动、`Main` 入口与进入 App 构造前的 JIT**。M0-07b 的主预算“外部启动前 → T2”由启动采样器在 `Process.Start` 前记录 UTC、再取 `StartupSummary` 的 `UtcTimestamp` 派生；它是近似值，不能把 T0 冒称 OS 进程开始，见 [ADR-0007](../adr/0007-startup-budget.md)。 |
 | **T1** | `MainWindow` 第一次触发 `ContentRendered`（首个 WPF 内容渲染完成）的时刻；汇总字段 `FirstFrameVisibleMs` / `T0ToT1Ms`。 |
 | **T2** | 主界面就绪代理点：T1 已发生 **且** 初始化导航成功进入 `OverviewView` 后，在 `DispatcherPriority.ApplicationIdle` 回调开始时记录；汇总字段 `InterfaceReadyMs` / `T0ToT2Ms`。此时窗口已显示、保存的主题和主工作区窗口 bounds 已应用、Overview 视图已加载、无阻塞遮罩。 |
 | 后台完成 | M0 当前没有后台服务；`BackgroundCompletedMs` 在 T2 回调里紧接 T2 记录，日志同时带 `BackgroundWorkCount=0`。它不是 PLC/后台性能的验收数据。 |
@@ -62,3 +62,26 @@ T1/T2 的汇总是单一日志事件：`StartupSummary {@StartupSummary} Backgro
 
 - 观测条件：当前开发机 `net10.0` Release、默认 Information 配置、一次 CUA 启动（非正式冷/热分类，不含 OS 进程创建；未做 ≥10 次统计，不据此更改 SCAFFOLD_PLAN 的暂定预算或写 ADR）。
 - M0-07a 不实现 Release 多次统计、p50/p95、冷热分类、外部 `Process.Start` 计时或启动预算 ADR；这些是 M0-07b。UI 线程 >100 ms 阻塞的 ETW 测量也尚未做。
+
+## 5. 当前开发机热启动基线（M0-07b）
+
+12 个连续 Release 热启动样本（进程退出后新启动；1 次预热不算），条件为当前开发机 Windows 11 10.0.26200 / i7-10700F 8C16T / 15.86 GB、默认 Information 配置、无 PLC/后台、Dark/Normal/1280×800。百分位为 `(n-1)*p` 线性插值。原始样本、环境哈希见 [M0-07b-warm-startup.json](../evidence/M0-07b-warm-startup.json)，预算决定见 [ADR-0007](../adr/0007-startup-budget.md)。
+
+| 指标（ms） | n | p50 | p95 | min | max |
+|---|---:|---:|---:|---:|---:|
+| 外部启动前 → T2（主预算指标） | 12 | 1113.83 | 1169.67 | 1069.43 | 1171.44 |
+| 外部启动前 → T0 | 12 | 197.14 | 242.29 | 177.81 | 257.42 |
+| T0 → T1 | 12 | 862.24 | 910.09 | 839.10 | 914.73 |
+| T0 → T2 | 12 | 905.42 | 961.15 | 872.24 | 972.58 |
+
+暂定热启动门槛为外部启动前 → T2 **p95 ≤ 1500 ms**；这组当前开发机样本满足。冷启动（系统重启后的首次启动）**未测**、目标参考工控机**未测**，SCAFFOLD 的冷启动 3000 ms 仍只是待验证目标；详见 ADR-0007 和 M0-07c。
+
+## 6. 采样器
+
+[scripts/measure-startup.ps1](../../scripts/measure-startup.ps1)（PowerShell 7.5+；本机 7.6.5）默认构建 Release 后运行 1 次预热 + 12 次有效采样，等待每次新进程的 `StartupSummary`、优雅关闭并验证退出码 0；输出 JSON 到 `artifacts/startup-baseline/warm-startup.json`。`-Runs` 最小值 10。脚本用 `ConvertFrom-Json -DateKind String` 保留 ISO 字符串的 UTC 偏移，并校验外部/进程内时间差；开始前快照、结束后恢复 `%LOCALAPPDATA%\ForgeLine\preferences.json`，不改其他用户数据。复现命令：
+
+```powershell
+pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1
+```
+
+不重启系统、不连接 PLC 的样本是热启动样本；不能把该脚本的默认输出称为冷启动或目标工控机验收。

@@ -947,3 +947,52 @@ Grid
 - 本步真实 Release 启动再次验证了偏好让窗口恢复，但启动自动化窗口/鼠标拖动等仍沿用之前未验证边界；Dispatcher 异常注入未做。
 
 **下一步 M0-07b**：在 Release 条件下目标机器测 ≥10 次，按默认配置与冷/热场景记录 T0→T1/T2 和分段，汇总 p50/p95 并在目标机器条件说明后写启动预算 ADR；必要时补外部进程创建计时口径。详见 [M0 手册](iterations/M0.md)。
+
+### M0-07b — 当前开发机 Release 热启动基线、采样器与暂定启动预算 ADR
+
+**这一步回答：如何用可重复的采样而不是单次冒烟，得到启动耗时的分布，并据此定预算？哪些数字还不能当作目标机/冷启动验收？**
+
+#### 做了什么
+
+- 新增 [scripts/measure-startup.ps1](../scripts/measure-startup.ps1)（PowerShell 7.5+，本机 7.6.5；`-Runs` 最少 10）：
+  - 默认先 `dotnet build ForgeLine.slnx -c Release`（可 `-SkipBuild`）。
+  - 对每次采样启动一个新 Release 进程；从共享读取的 JSON 日志中找该进程的新 `StartupSummary`（`T0StartedAtUtc` 作为唯一键）；再调用 `CloseMainWindow()`，验证退出码 0；样本间 200 ms。
+  - 同时采集 **外部启动前→T2**：在 `Process.Start` 前用 `[DateTimeOffset]::UtcNow` 记录，再取日志事件的 `UtcTimestamp`；以及 **进程内 T0→T0 分段/T1/T2**（`StartupSummary` 的单调毫秒值）。外部指标包含 OS 进程创建/host/JIT，是近似口径；进程内是单调口径。
+  - 1 次预热不计入；12 个有效热启动样本；按 `position=(n-1)*p` 线性插值算 p50/p95（n=12，p95 是排序第 11/12 值之间插值，不是 nearest-rank）。
+  - 开始前按字节快照 `%LOCALAPPDATA%\ForgeLine\preferences.json`，在 finally 中恢复；不改其他用户数据；输出 JSON 到 `artifacts\startup-baseline\warm-startup.json`（本次另复制脱敏后的原始证据到 `docs/evidence/M0-07b-warm-startup.json`）。元数据只留仓库相对 exe 路径与 `%LOCALAPPDATA%` 占位，不含用户名。
+  - 加入 sanity 校验：外部时间差非负、`externalStartToT2Ms >= externalStartToT0Ms`、T0→T1>0 且 T0→T2≥T0→T1。
+- 首轮干跑发现并修正一个脚本 bug：PowerShell `ConvertFrom-Json` 默认把 ISO 时间字符串转成 DateTime，导致外部时间差出现约 -8 小时。改用 `ConvertFrom-Json -DateKind String` 保留原始 UTC 偏移后，外部→T0 约 200 ms、外部→T2 约 1.1 s，数量关系合理；该修正只影响采样器的外部口径，不影响 App 的单调 T0→T1/T2。
+- 写入 [ADR-0007](../docs/adr/0007-startup-budget.md)：暂定热启动主预算为**外部启动前→T2 p95 ≤ 1500 ms**；当前开发机 12 样本 p95=1169.67 ms，满足但只在该范围内。不收紧门槛；保留 SCAFFOLD 的冷启动 3000 ms 为**待验证**目标，不声称达标；目标参考工控机与冷启动是 M0-07c。
+- 更新 [STARTUP.md](../docs/conventions/STARTUP.md)（新增当前基线、采样器与命令说明）、ADR 索引、DEVELOPMENT_PLAN、M0 手册、AGENTS、README、BUILD、DEPENDENCIES、SCAFFOLD_PLAN。
+
+#### 实测结果
+
+环境：Windows 11 专业版 10.0.26200、Intel Core i7-10700F（8C/16T）、15.86 GB 内存、.NET SDK 10.0.401、PowerShell 7.6.5；Release exe SHA-256 `16CE56044FC10483C9AFB6388F69CB206D3403CEB3503A7F69CB44CCE15DC4AF`；默认 `logging.minimumLevel=Information`；偏好 Dark/Normal/1280×800；无 PLC/后台；当前开发机不是参考工业 PC。
+
+| 指标（ms，n=12） | p50 | p95 | 最小 | 最大 |
+|---|---:|---:|---:|---:|
+| 外部启动前→T2（主预算指标） | 1113.83 | 1169.67 | 1069.43 | 1171.44 |
+| 外部启动前→T0（补充观测） | 197.14 | 242.29 | 177.81 | 257.42 |
+| T0→T1（首帧，观测项） | 862.24 | 910.09 | 839.10 | 914.73 |
+| T0→T2（界面就绪，单调观测） | 905.42 | 961.15 | 872.24 | 972.58 |
+
+分段 p50/p95（累计从 T0 起，ms）：Config 67.31/85.29、Logging 84.56/102.58、Preferences 119.72/137.23、AppInitialized 119.99/137.49、ContainerRegistered 324.81/338.50、ThemeApplied 352.33/372.78、ShellConstructed 583.09/614.23、FirstFrame 862.24/910.09、InterfaceReady 905.42/961.15、BackgroundCompleted 905.42/961.15。原始 12 个样本、1 个预热、元数据与百分位口径在 [M0-07b-warm-startup.json](../docs/evidence/M0-07b-warm-startup.json)。
+
+其他验证：脚本默认构建 Release 成功（0 警告 0 错误）；两次采样运行均退出 0、每次采样进程正常关闭；完成后 `Get-Process ForgeLine.Desktop` 数为 0；偏好文件脚本前后字节恢复；没有重启系统。自动测试套件本步未改业务代码，仍为 Infrastructure 75 + UI 15 = **90 项**。
+
+#### 要理解的概念
+
+1. **两种口径要同时看**：进程内 T0→T2 是单调时钟、可分段、适合定位和回归；但 T0 从 App 对象构造开始，不含 OS 启动/host/JIT。外部“Process.Start 前→T2”更接近用户感知，却用 UTC 墙上时钟跨源相减，数值是近似值。ADR-0007 把外部指标作为主预算，把进程内指标作为单调观测，不混用。
+2. **样本 vs 单次冒烟**：M0-07a 的单次 T2≈1136 ms 只证明管线通。M0-07b 做 1 次预热 + 12 个新进程样本，报告 p50/p95/min/max 和原始行，避免“挑最快一次”。n=12 的 p95 是插值，不是强统计保证，所以不据此收紧门槛。
+3. **热 ≠ 冷，开发机 ≠ 目标工控机**：热是进程退出后再启动；冷是系统重启后的首次启动。开发机数据只能证明当前环节达标；目标机、冷启动、PLC 在线/离线仍需实测，不能默默替代。没有授权不重启机器。
+4. **为什么预算先沿用 1500 ms**：实测 p95≈1.17 s 低于原暂定门槛约 22%，但单机单次 12 样本、未隔离环境不足以支持更激进阈值；先暂定接受原门槛，待目标机/冷启动复测再校准。
+5. **脚本的日期陷阱**：PowerShell 7.6 的 `ConvertFrom-Json` 默认自动转日期；用 `-DateKind String` 保留原始 ISO 字符串再做 `DateTimeOffset.Parse(..., RoundtripKind)`，并加入非负/顺序断言，避免外部时间差被时区偏移污染。
+
+#### 未验证/未包含
+
+- 目标参考工控机热启动、系统重启后冷启动（≥10 次冷启动需要单独安排重启/采样协议）；目标机硬件、磁盘、驱动、杀软/系统服务影响未测。
+- 冷启动 3000 ms 仍是待验证目标；未做出统计置信区间、多天/多构建复测、离群处理；未做 ETW/dotnet-trace 的 UI 线程 >100 ms 阻塞测量。
+- 未测 Light 主题、无偏好首次启动、最大化窗口、多显示器/混合 DPI、PLC 在线/离线、带后台服务的启动；未改动产品业务代码。
+- 外部时间差依赖运行期间系统时钟不跳变；目前是 UTC 墙上时钟跨源近似，不是外部单调时钟秒表。
+
+**下一步 M0-07c（等待目标机与重启窗口）**：在目标参考工控机按同口径测 ≥10 次热启动并补测系统重启后的冷启动，复核暂定预算和门槛；完成后再关闭 M0-07，随后才进入 M0-08 CI/收口。详见 [M0 手册](../docs/iterations/M0.md) 与 [ADR-0007](../docs/adr/0007-startup-budget.md)。
