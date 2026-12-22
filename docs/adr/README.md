@@ -6,5 +6,6 @@
 |---|---|---|
 | [0001](0001-repository-and-modularity.md) | 仓库位置、分层与编译期模块 | Accepted |
 | [0002](0002-ui-and-navigation.md) | WPF-UI 与 Prism 的 UI 分工、主题 | Accepted |
-| [0003](0003-prism-8-baseline.md) | Prism 8.1.97（MIT）路线 | Accepted，M0-02 技术验证通过，清理收口在 M0-02f |
+| [0003](0003-prism-8-baseline.md) | Prism 8.1.97（MIT）路线 | Accepted，M0-02 验证门已关闭 |
 | [0004](0004-siemens-1512-scope.md) | 首个 PLC 目标与现场前提 | Accepted |
+| [0005](0005-verified-stack-baseline.md) | M0-02 验证后的正式技术栈与组合规则 | Accepted |

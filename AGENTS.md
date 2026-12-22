@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-02 进行中**。M0-02a 最小 WPF、M0-02b WPF-UI 主题、M0-02c Prism 宿主/DI、M0-02d 模块/Region/导航、M0-02e MediatR 12.4.1 请求/处理器与 Polly 8.9.1 pipeline 均已通过；下一步 M0-02f：整合 ADR 结论、清理临时工程并结束验证门。仓库、远程、空解决方案、规划/环境/学习文档和项目技能已建立；尚无正式应用项目或业务代码。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-02 验证门已关闭；下一步 M0-03a 仓库级构建与中央包管理基线**。仓库、远程、空解决方案、规划/环境/学习文档与项目技能已建立；仓库外临时 spike 已清理，尚无正式应用项目或业务代码。验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -96,7 +96,7 @@ templates/                              模块模板；M2 验证后再固化
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-02f：将 M0-02 的实际版本/结果/限制写入 ADR、清理仓库外临时工程并结束验证门**；完成后才进入 M0-03 正式项目骨架。
+- 下一步是开发计划中的 **M0-03a：在正式仓库根建立 `.editorconfig`、`Directory.Build.props` 与 `Directory.Packages.props`（中央包管理）基线**；之后 M0-03b 创建独立的 `ForgeLine.UI`，M0-03c 创建 `ForgeLine.Desktop` 正式宿主。不要复制已删除的临时烟测代码。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

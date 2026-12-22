@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。当前焦点：**M0-02 进行中；下一步 M0-02f：整合 ADR 结论、清理临时工程并结束验证门**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
+> 最后更新：2026-12-22。M0-02 验证门已关闭；下一微步骤：**M0-03a 仓库级构建与中央包管理基线**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -59,8 +59,8 @@
 | P0-02 | Git 基线 | `main` 初始提交、`origin` 已关联；`git ls-files` 无参考项目/生成物/密钥。 | P0-01 | `[x]` |
 | P0-03 | 跨电脑接续与单步工作流 | `ENVIRONMENT.md`、`check-environment.ps1`、项目级 `forgeline-step` 技能与 M0 微步骤手册；第二台电脑可以只凭仓库恢复上下文、检查工具并知道下一单步。 | M0-01 | `[x]` |
 | M0-01 | 空解决方案与技术基线 | `ForgeLine.slnx`、`global.json`、`.gitignore`；记录 SDK 与仓库约定。 | P0-01 | `[x]` |
-| **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[~]` 02a～02e 已通过，下一步 02f |
-| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[ ]` |
+| **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[x]` 验证门通过，spike 已清理，ADR-0005 落盘 |
+| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[ ]` 下一步 M0-03a |
 | M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[ ]` |
 | M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` |
 | M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[ ]` |
@@ -101,18 +101,18 @@
 | M3-03 | 文档与交接演练 | 新同学按文档能从克隆到运行、切换主题、连仿真、读点表、查诊断、定位故障；记录缺少前提时如何降级；更新 AGENTS/规范。 | M3-01、M3-02 | `[ ]` |
 | M3-04 | v0.1.0 发布 | 全量验收、许可和已知限制清单；annotated tag；远程 push。 | M3-01～M3-03 | `[ ]` |
 
-## 5. 当前迭代：先把 M0-02 做扎实
+## 5. M0-02 验证总结与下一迭代
 
-**M0-02 不写业务，不创建正式模块。** 详细拆解已经移到 [M0 执行手册](iterations/M0.md)，顺序为：
+**M0-02 已于 2026-12-22 完成并关闭。** 仓库外临时工程和检查用控制台均清理，正式骨架不含探针代码。已通过：最小 WPF、WPF-UI 主题、Prism 宿主/DI、模块/Region/导航、MediatR/Polly 同容器。验证矩阵、限制与正式实现规则汇总在 [ADR-0005](adr/0005-verified-stack-baseline.md)。
 
 1. `[x]` `M0-02a` 仓库外最小 WPF 工程启动——2026-12-22 已通过。
 2. `[x]` `M0-02b` WPF-UI 4.3 深浅主题切换——2026-12-22 已通过（中央包管理、截图与问题记录见学习记录）。
 3. `[x]` `M0-02c` Prism 8.1.97 宿主、组合根、构造注入——2026-12-22 已通过。
 4. `[x]` `M0-02d` 模块、Region 与 Prism 导航——2026-12-22 已通过。
 5. `[x]` `M0-02e` MediatR 请求/处理器与 Polly pipeline 在同一组合根可用——2026-12-22 已通过。
-6. `[ ]` `M0-02f` 写 ADR、清理临时工程、更新计划——下一步。
+6. `[x]` `M0-02f` 整合 ADR、清理临时工程、更新计划——2026-12-22 已完成。
 
-每个微步骤只做一项；出问题就在该步骤停下解决/记录，不跳到后面的功能。每个微步骤结束我会解释“这次新增的概念是什么、在哪个文件、为什么这样分层”，再让用户确认继续。
+下一步 M0-03 已拆为：M0-03a 仓库级构建与包基线、M0-03b `ForgeLine.UI` 独立项目骨架、M0-03c `ForgeLine.Desktop` 正式宿主与可构建启动；细节见 [M0 手册](iterations/M0.md)。从 M0-03a 起才在正式仓库写构建/包管理文件与项目，不照搬临时烟测代码。
 
 ## 6. 优化规则与停车区
 
@@ -144,6 +144,7 @@
 | 2026-12-22 | Prism 基线锁定 8.1.97 MIT 路线，M0-02 先验证；Prism 9 不自动升级。 | 个人外包与脚手架复用的许可风险。 |
 | 2026-12-22 | 项目根定为 `ForgeLine/`，参考目录留在仓库外。 | 用户确定名称与仓库地址。 |
 | 2026-12-22 | 把 M0-02 拆成 6 个微步骤；新增跨电脑环境文档、自检脚本与 `forgeline-step` 技能；以后临近里程碑再拆细。 | 用户要边做边理解，并可在公司/家里两台电脑接续；避免一次做太大和文档/技能重复。 |
+| 2026-12-22 | M0-02 关闭；M0-03 拆为 03a 构建/包基线、03b 正式 UI 项目、03c 正式 Desktop 宿主。 | 临时技术验证全部通过并清理；正式骨架从干净文件开始，避免把烟测代码带进产品。 |
 
 ## 8. 完成记录（只写已验证事实）
 
@@ -157,3 +158,4 @@
 | 2026-12-22 | M0-02c Prism 8.1.97 宿主与依赖注入 | 中央管理新增 `Prism.DryIoc 8.1.97`；实际顶层 Prism.DryIoc 8.1.97 + WPF-UI 4.3.0，传递 Prism.Wpf/Core 8.1.97、DryIoc.dll 4.7.7、Microsoft.Xaml.Behaviors.Wpf 1.1.31；Debug 0 警告 0 错误；PrismApplication/组合根构造 MainWindow 与 VM，同一容器解析的 VM 和 IGreetingService 与界面所用实例引用一致；普通启动可响应并正常退出，主题回归仍通过。 | 通过（模块 / Region / MediatR / Polly 尚未验证）；详见学习记录 |
 | 2026-12-22 | M0-02d Prism 模块、Region 与导航 | `SmokeModule : IModule` 注册两个导航视图，并在 `OnInitialized` 发起首次导航；`ContentControl` 用 `prism:RegionManager.RegionName="ContentRegion"` 承载。冒烟：Region 存在，初始 FirstPanel → SecondPanel → FirstPanel，三次 `NavigationResult.Result=True`、`Error=none`，Region.Views 从 1 增到 2；同一个 MainWindow，VM/服务容器引用一致；Dark/Light 截图可读。未使用 WPF-UI 导航服务。 | 通过（仅模块/Region/导航，MediatR/Polly 未验证）；详见学习记录 |
 | 2026-12-22 | M0-02e MediatR 12.4.1 与 Polly 8.9.1 | 顶层新增 MediatR 12.4.1、Polly.Core 8.9.1（项目引用无 Version）；把 DryIoc 容器注册为 `IServiceProvider`，同一容器中注册 `IMediator`、`ISender`、`IPublisher` 和 `CompositionProbeHandler`；MediatR 请求 20+22 返回 42/处理器名正确。Polly 显式 retry pipeline 对合成瞬态异常重试两次、总尝试 3 次后成功；Probe 与容器单例引用一致。构建 0 警告 0 错误；模块/导航、主题回归与普通启动均通过。 | 通过（仅合成烟测，无真实业务/PLC 策略）；详见学习记录 |
+| 2026-12-22 | M0-02f 收口与清理 | 新增 ADR-0005（已验证版本、组合规则、未验证边界）；ADR-0003 验证门关闭；删除全部 10 个仓库外临时目录（spike、包/截图、检查控制台），复查无残留、无 spike 进程；正式解决方案仍无项目。 | 通过；M0-02 完成 |
