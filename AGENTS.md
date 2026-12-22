@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-07a/07b 已完成当前开发机 Release 热启动基线（12 样本，暂定预算见 [ADR-0007](docs/adr/0007-startup-budget.md)）；M0-07 未关闭，下一步 M0-07c 目标参考工控机与系统重启冷启动补测（等待目标机与重启窗口）**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志/异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)）、用户偏好 v1 原子保存与首屏主题/窗口应用（[PREFERENCES.md](docs/conventions/PREFERENCES.md)）、启动计时标记与单次 `StartupSummary`、采样器与热启动基线（[STARTUP.md](docs/conventions/STARTUP.md)）。Desktop 有可导航的两页主题 Shell；尚无业务或 PLC 连接，未实现跟随系统/保存失败 UI 提示；目标机/冷启动预算未验证。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-06e 已完成中文只读日志查看；M0-07a/07b 已完成当前开发机 Release 热启动基线（暂定预算见 [ADR-0007](docs/adr/0007-startup-budget.md)）；M0-07c 目标参考工控机与系统重启冷启动按用户要求暂缓，M0-07 未关闭，暂无自动排定的下一微步骤**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志/异常边界与中文只读查看脚本（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)）、用户偏好 v1 原子保存与首屏主题/窗口应用（[PREFERENCES.md](docs/conventions/PREFERENCES.md)）、启动计时标记/采样器与热启动基线（[STARTUP.md](docs/conventions/STARTUP.md)）。Desktop 有可导航的两页主题 Shell；尚无业务或 PLC 连接，未实现跟随系统/保存失败 UI 提示/UI 日志查看器；目标机/冷启动预算未验证。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -72,6 +72,7 @@ templates/                              模块模板；M2 验证后再固化
 - Shell 的 WPF-UI `FluentWindow` 必须保留 `ExtendsContentIntoTitleBar="True"` 与带 `ShowMinimize/ShowMaximize/ShowClose` 的 `ui:TitleBar`（M0-05a 已验证）；没有它就没有窗口按钮和可拖动的标题栏命中区。Prism 的 `ContentControlRegionAdapter` 要求 Region 宿主的 `Content` 初始为空：`ContentRegionHost` 保持空，静态占位放独立覆盖层（详见 [SHELL.md](docs/conventions/SHELL.md)）。
 - WPF-UI `NavigationViewItem` 只做菜单外观：**不设置 `TargetPageType`**（否则 WPF-UI 会调用自带 `NavigateInternal`），通过 `Command` 发起 Prism `RequestNavigate`；菜单 `IsActive` 只由 Prism 导航成功结果（`NavigationResult.Result == true`）回写，不能在点击时先行改变选中态。首次成功导航后隐藏 `ContentPlaceholder`；同一路由重复激活不重复导航。当前没有返回/前进 UI 或 WPF-UI 导航服务。
 - 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。M0-06 已实现基础配置 v1、Serilog 日志/异常边界、偏好原子保存/损坏备份与首屏主题/窗口应用；保存失败 UI 提示、跟随系统、多显示器混合 DPI 仍未实现。
+- 日志文件保持 UTF-8 JSONL，展示不写回/不改格式；人读优先用 `scripts/show-logs.ps1`（只读、中文事件词典、未知事件英文回退、`-Details` 保留异常/原始 JSON）。UI 日志查看器仍未实现，后续放诊断/维护页并复用同一事件词典；不要把读日志文件或 Serilog 依赖带进 `ForgeLine.UI`。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -102,11 +103,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-07a：90/90 通过，其中 UI 15、Infrastructure 75；Release 同样通过）；`pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1`（M0-07b 实测，PowerShell 7.5+；需可关闭的桌面窗口，结束时恢复偏好；默认会先 Release 构建，可加 `-SkipBuild`）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-06d 已验证标题 ForgeLine、写日志、保存偏好并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-07a：90/90 通过，其中 UI 15、Infrastructure 75；Release 同样通过）；`pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1`（M0-07b 实测，PowerShell 7.5+；需可关闭的桌面窗口，结束时恢复偏好；默认会先 Release 构建，可加 `-SkipBuild`）；`pwsh -NoProfile -File .\scripts\show-logs.ps1`（M0-06e 实测，只读中文日志；`-Level Warning` / `-Event StartupSummary` / `-Details` / `-Follow` 已验证）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-06d 已验证标题 ForgeLine、写日志、保存偏好并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-07c：在目标参考工控机按同样 Release/默认配置/无 PLC 口径测 ≥10 次热启动，并在获授权/可安排系统重启后补测冷启动，复核 ADR-0007 后再关闭 M0-07**；当前没有目标机和重启窗口，不能以开发机热启动基线代替，也不擅自重启；M0-08 CI 收口在 M0-07 关闭后。
+- **M0-07c 目标参考工控机与冷启动已按用户要求暂时搁置**；不能以开发机热启动基线代替，也不擅自重启；M0-07 未关闭，因此 M0-08 CI/里程碑收口仍在等待。当前没有自动排定的下一微步骤；下一步由用户确认（恢复 M0-07c 或指定新的小步骤），不要自行跳过缺口宣称 M0 关闭。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

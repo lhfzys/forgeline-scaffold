@@ -1,6 +1,6 @@
 # 最小结构化文件日志（M0-06c）
 
-> 状态：M0-06c 已实现并实测。只包含最小启动/配置日志、日志级别和失败降级；用户偏好、UI 日志查看与远程日志尚未包含。
+> 状态：M0-06c 已实现并实测；M0-06e 已新增只读的[中文命令查看脚本](#6-中文只读查看m0-06e)。JSONL 文件格式保持不变；UI 日志查看器、日志上传和远程日志尚未包含。
 
 ## 1. 依赖基线
 
@@ -51,9 +51,58 @@
 - 真实启动 Desktop（CUA 打开/关闭，未改 UI 行为）：在 `%LOCALAPPDATA%\ForgeLine\Logs\forgeline-20261222.log` 实际出现 `ApplicationStarting`、`FileLoggingInitialized`、`ConfigurationLoaded`、`ApplicationExiting`，逐行 JSON、无 BOM，`Properties.UtcTimestamp` 带 `Z`；关闭后无残留进程。
 - 真实降级验证：仅把输出目录 `artifacts/.../debug/config/forgeline.json` 临时改为带 `"minimumLevel":"trace"` 与未知 `typo` 的文件（未改源模板），Desktop 仍打开 Overview/SHELL 正常；日志出现 `ConfigurationValidationError`（`InvalidValue`/`$.logging.minimumLevel` 和 `UnknownProperty`/`$.typo`），随后恢复输出配置。源模板保持有效。
 
-## 6. 尚未包含
+## 6. 中文只读查看（M0-06e）
 
-- 用户偏好、窗口/主题持久化（M0-06d）；UI 中显示日志错误或保存失败提示。
-- 日志查看器、日志上传、日志字段脱敏策略的完整矩阵、按设备/通道等业务字段的记录（M1 再添加）。
+日志文件仍是 UTF-8 JSONL（机器/自动化的权威存储），**展示与存储分离**：不改日志内容，不把 `MessageTemplate` 改成中文，也不把重写后的文本写回文件。中文只读脚本 [scripts/show-logs.ps1](../../scripts/show-logs.ps1) 负责把一行 JSON 变成一个中文摘要；未来 UI 日志查看器复用相同的事件名/中文表述/详情分层。
+
+### 用法
+
+```powershell
+# 默认：最后 30 条匹配事件的中文单行摘要；问题级别用颜色 + [警告]/[错误]/[致命] 文字双重提示
+pwsh -NoProfile -File .\scripts\show-logs.ps1
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Level Warning -Tail 50
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Event StartupSummary,PreferencesSaveFailed -Details
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Follow -Tail 0
+```
+
+- PowerShell 7.5+（`ConvertFrom-Json -DateKind String` 保留 ISO 时间字符串的 UTC 偏移；本机 7.6.5）。
+- 默认目录 `%LOCALAPPDATA%\ForgeLine\Logs`，只读 `forgeline-*.log`；`-LogDirectory` 可指向测试/其它日志目录。脚本不改日志文件。
+- `-Tail` 默认 30（过滤后取最后 N 条；0 表示非跟随模式不显示历史，`-Follow -Tail 0` 只看新行）；`-Level` 是**最低级别**（默认 `Information`，`Warning` 含 Warning/Error/Fatal）；`-Event` 是事件名精确匹配（忽略大小写，可逗号分隔或 PowerShell 数组）；`-Details` 打印原始级别/UTC、异常堆栈、全部结构化字段和原始 JSON 行；`-Follow` 先显示匹配的 Tail，再每 250 ms 跟踪新增行（Ctrl+C 停止）；`-NoColor` 输出纯文本，便于管道/重定向。
+- 无效 JSON 行和缺少关键字段的行会跳过并写 `WARNING:`，不使查看器崩溃；未知事件回退为 `未识别事件 EventName：RenderedMessage`，不会因词典缺项丢日志。级别、主题（Dark/Light）、窗口状态、错误码和已知事件翻译成中文；主题/错误码同时保留英文代码（如 `浅色 [Light]`）便于检索。
+- 输出编码设为 UTF-8（重定向/管道一致）；`-Follow` 只读共享允许应用继续写入，新文件/滚动文件从开头读取，文件被截短时从头重读。没有改动应用运行时的日志写入或 UI。
+
+### 首版事件词典（M0-06e）
+
+| 事件名 | 中文摘要（不逐字） |
+|---|---|
+| `ApplicationStarting` | 应用启动，含程序名/版本 |
+| `FileLoggingInitialized` / `FileLoggingUnavailable` | 文件日志已启用 / 已降级为 Trace |
+| `ConfigurationLoaded` / `ConfigurationMissingUsingDefaults` | 基础配置已加载 / 未找到配置，用默认值 |
+| `ConfigurationValidationError` | 基础配置校验失败，字段路径 + 错误码 + 详情 |
+| `PreferencesLoaded` / `PreferencesMissingUsingDefaults` | 偏好已加载 / 未找到偏好，用默认值 |
+| `PreferencesLoadError` | 偏好加载警告，字段路径 + 错误码 + 详情 |
+| `PreferencesSaved` / `PreferencesSaveFailed` / `PreferencesSaveUnavailable` | 偏好已保存 / 保存失败 / 保存不可用 |
+| `PreferencesRecoveredFromInvalid` | 损坏偏好已备份并写入有效偏好（含备份路径） |
+| `PreferencesUnavailableUsingDefaults` | 用户数据目录不可用，用默认偏好且无法保存 |
+| `ThemePreferenceApplied` / `ThemePreferenceApplyFailed` | 已应用保存的主题 / 应用主题失败 |
+| `ApplicationExiting` | 应用退出码 |
+| `StartupSummary` | 启动完成：T0→T1 首帧、T0→T2 界面就绪、配置/容器/Shell 累计时间和后台工作数 |
+| `UnhandledUiException` | 界面出现未处理异常，应用即将关闭（模板原文 `Unhandled UI exception; application will shut down`） |
+| `UnhandledException` / `UnhandledNonExceptionObject` | 未处理异常 / 非 Exception 对象（含是否终止） |
+| `UnobservedTaskException` | 未观察的任务异常 + 内部异常数量 |
+| 未知事件 | 回退显示 `未识别事件 {EventName}：{RenderedMessage}` |
+
+映射代码在脚本中（`$TemplateEventNames`、中文摘要 switch 与 `$ErrorCodeZh` 等）；测试模板/未来新增事件在词典补齐前走回退，不影响读取。**UI 日志页仍未实现**：后续放在诊断/维护功能里按需加载，复用同一套事件名、中文摘要和详情字段，且不要把读文件/Serilog 依赖放进 `ForgeLine.UI`。
+
+### 本步验证（M0-06e）
+
+- 真实日志（`%LOCALAPPDATA%\ForgeLine\Logs\forgeline-20261222.log`，含启动/配置/偏好/警告/启动汇总/退出）：默认 `-Tail 5` 是中文单行；`-Level Warning -Tail 6` 只返回 4 条警告/错误级别事件；`-Event StartupSummary -Tail 2` 只返回两条启动汇总（包含毫秒值）；`-Details -Event StartupSummary -Tail 1` 输出全部 `StartupSummary.*` 字段与原始 JSON。
+- 合成事件日志验证：`ConfigurationValidationError`/`PreferencesLoadError`/`PreferencesSaveFailed` 字段与错误码翻译、`ThemePreferenceApplied`、`ThemePreferenceApplyFailed`、`UnhandledUiException` 的 `Exception` 多行堆栈、`UnobservedTaskException`、未知 `CustomEvent` 回退、损坏 JSON 行跳过警告、逗号分隔 `-Event` 数组、`-Level Warning` 包含 Warning/Error/Fatal。
+- `-Follow -Tail 0` 实测：启动查看器后向日志追加一条 `PreferencesSaved`，只输出新追加的中文摘要（旧 `ApplicationStarting` 不重复）；UTF-8 重定向中文正确；随后清理临时测试进程/目录。
+- 未改 C#/NuGet/应用运行行为；测试套件仍为 Infrastructure 75 + UI 15 = **90 项**。
+
+## 7. 尚未包含
+
+- UI 内的日志查看器/保存失败提示、日志上传、日志字段脱敏策略的完整矩阵、按设备/通道等业务字段的记录（后续诊断/维护功能或 M1 再添加）。
 - 14 文件/10 MiB/跨天滚动压力和低磁盘空间处理的专项测试；未保证在 `%LOCALAPPDATA%` 不可写时界面有可见提示（仅 Trace fallback + 结构化摘要由后续 UI/诊断补）。
 - 未以 `Log.Logger` 静态全局方式暴露；未在模块/业务项目中使用日志。

@@ -4,7 +4,7 @@
 >
 > 依据：对 [AP-Scaffold](../../_review/AP-Scaffold/README.md) 的只读检查，以及 [dashboard.jpg](../../_review/dashboard.jpg) 的视觉参考。本次没有运行参考程序、没有做性能基准、没有改动参考项目；文中的耗时预算是待验证的验收目标，不是实测结果。
 >
-> 2026-12-22 最终修订：项目名定为 **ForgeLine**，已有独立仓库（本机工作副本 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑可克隆到任意路径），参考目录留在仓库外；项目按参考项目的思路分层，通用 UI 独立成项目；Prism 采用 **8.1.97（MIT）**，M0-02 验证门已关闭。当前已有构建/包管理基线、统一产物目录、独立 `ForgeLine.UI` 的色板/测试/ThemeService、带窗口控制和可导航 Shell 的 `ForgeLine.Desktop`、`ForgeLine.Infrastructure` 的基础配置/日志/异常/偏好与启动计时标记（单次 `StartupSummary`）；尚无业务功能，启动预算未校准。
+> 2026-12-22 最终修订：项目名定为 **ForgeLine**，已有独立仓库（本机工作副本 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑可克隆到任意路径），参考目录留在仓库外；项目按参考项目的思路分层，通用 UI 独立成项目；Prism 采用 **8.1.97（MIT）**，M0-02 验证门已关闭。当前已有构建/包管理基线、统一产物目录、独立 `ForgeLine.UI` 的色板/测试/ThemeService、带窗口控制和可导航 Shell 的 `ForgeLine.Desktop`、`ForgeLine.Infrastructure` 的基础配置/日志/异常/偏好、启动计时标记与只读中文日志查看脚本；尚无业务功能，目标机/冷启动启动预算未校准。
 
 ## 1. 结论
 

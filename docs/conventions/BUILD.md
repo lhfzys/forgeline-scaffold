@@ -103,3 +103,14 @@ pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1
 ```
 
 它是**热启动**采样，不是系统重启冷启动，也不是目标工控机验收；口径与原始结果见 [STARTUP.md](STARTUP.md) 和 [ADR-0007](../adr/0007-startup-budget.md)。
+
+M0-06e 实测的只读中文日志查看命令（PowerShell 7.5+；读取 `%LOCALAPPDATA%\ForgeLine\Logs\forgeline-*.log`，不改日志文件）：
+
+```powershell
+pwsh -NoProfile -File .\scripts\show-logs.ps1
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Level Warning -Tail 50
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Event StartupSummary -Details
+pwsh -NoProfile -File .\scripts\show-logs.ps1 -Follow -Tail 0
+```
+
+默认显示最后 30 条匹配事件；口径、事件词典和未包含的 UI 查看器见 [LOGGING.md](LOGGING.md)。

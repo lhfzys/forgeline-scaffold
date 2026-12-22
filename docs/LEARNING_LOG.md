@@ -996,3 +996,48 @@ Grid
 - 外部时间差依赖运行期间系统时钟不跳变；目前是 UTC 墙上时钟跨源近似，不是外部单调时钟秒表。
 
 **下一步 M0-07c（等待目标机与重启窗口）**：在目标参考工控机按同口径测 ≥10 次热启动并补测系统重启后的冷启动，复核暂定预算和门槛；完成后再关闭 M0-07，随后才进入 M0-08 CI/收口。详见 [M0 手册](../docs/iterations/M0.md) 与 [ADR-0007](../docs/adr/0007-startup-budget.md)。
+
+### M0-06e — 中文只读日志查看脚本与首版事件词典
+
+**这一步回答：日志文件保持机器可读的 JSONL，如何让人也能一眼看清“发生了什么、哪里错了”，而不破坏结构化日志和未来自动化？**
+
+#### 做了什么
+
+- 新增 [scripts/show-logs.ps1](../scripts/show-logs.ps1)（PowerShell 7.5+，`ConvertFrom-Json -DateKind String` 保留原始 UTC 偏移，当前 7.6.5）。脚本**只读** `%LOCALAPPDATA%\ForgeLine\Logs\forgeline-*.log`，不修改 JSONL、不改变应用运行时日志行为。
+  - 默认输出最后 30 条匹配事件，每条一行中文摘要：`2026-12-22 17:32:58 [警告] 用户偏好加载警告...`。级别用颜色 + `[信息]/[警告]/[错误]/[致命]` 文字双重表达，不只靠颜色。
+  - `-Level` 最低级别（默认 Information；Warning 包含 Warning/Error/Fatal）；`-Event` 事件名精确匹配、忽略大小写，支持逗号分隔或 PowerShell 数组；`-Tail` 过滤后取最后 N 条（0 在非 Follow 模式不显示历史，`-Tail 0 -Follow` 只看新行）；`-Details` 展示原始级别/UTC、异常堆栈、全部结构化字段（含 `StartupSummary.*`）和原始 JSON；`-Follow` 先显示 Tail 后以共享只读方式增量跟踪（Ctrl+C 停止）；`-NoColor` 纯文本用于管道/重定向。
+  - 首版中文事件词典覆盖当前生产事件：ApplicationStarting、FileLoggingInitialized/Unavailable、ConfigurationLoaded/MissingUsingDefaults/ValidationError、PreferencesLoaded/MissingUsingDefaults/LoadError/Saved/SaveFailed/SaveUnavailable/RecoveredFromInvalid/UnavailableUsingDefaults、ThemePreferenceApplied/ApplyFailed、ApplicationExiting、StartupSummary、UnhandledUiException、UnhandledException、UnhandledNonExceptionObject、UnobservedTaskException。级别、主题（Dark/Light）、窗口状态（Normal/Maximized）、配置/偏好错误码都有中文；主题/错误码保留英文代码（如 `浅色 [Light]`、`值无效 [InvalidValue]`）。
+  - 未知事件回退为 `未识别事件 {EventName}：{RenderedMessage}`；无效 JSON/缺关键字段的行跳过并 `Write-Warning`，不会让查看器崩溃。`MessageTemplate` 精确模板映射事件名（如 `Unhandled UI exception; application will shut down` → `UnhandledUiException`），未登记模板回退模板首词。
+  - 只读共享文件，可一边运行应用一边查看；`-Follow` 用文件偏移读取增量，支持新文件/滚动文件从开头读取和截短重置；末尾不完整行等换行后再处理。脚本设置 UTF-8 控制台输出以便重定向中文正确。
+- 两个在实际脚本测试中发现并修复的问题：
+  1. 用 `pwsh -File show-logs.ps1 -Event A,B` 时，逗号值被 PowerShell 绑定成一个字符串；事件过滤器改为先按逗号拆分再 trim，直接 PowerShell 数组也继续兼容。
+  2. 重定向子进程 stdout 时中文默认不是 UTF-8，`-NoColor` 输出乱码；脚本启动时设 `[Console]::OutputEncoding`/`$OutputEncoding` 为 UTF-8 无 BOM（某些宿主不可设置时忽略），Follow 重定向中文恢复正确。
+- 文档：更新 [LOGGING.md](../docs/conventions/LOGGING.md) 新增“中文只读查看（M0-06e）”用法、事件词典表、验证和未包含边界；同时更新 DEVELOPMENT_PLAN、M0 手册、AGENTS、README、BUILD、DEPENDENCIES、conventions README、SCAFFOLD_PLAN、ADR-0006 的增补说明。M0-07c 按用户决定暂缓；M0-07 仍未关闭，不自动进入 M0-08。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 真实日志默认/过滤 | 默认 `-Tail 5` 显示中文一行一条（文件日志/配置/偏好/启动完成/退出）；`-Level Warning -Tail 6` 只输出 4 条历史警告（配置校验/偏好加载）；`-Event StartupSummary -Tail 2` 只返回两条启动汇总并显示毫秒值 |
+| `-Details` | `StartupSummary` 返回全部 `StartupSummary.*` 子字段与原始 JSON；合成的 `UnhandledUiException` 展示多行 Exception 堆栈；缺失字段仍能容错 |
+| 合成日志词典 | `ConfigurationValidationError`、`PreferencesLoadError`、`PreferencesSaveFailed` 中文标题/错误码/JSONPath；`ThemePreferenceApplied`/`ApplyFailed`；`UnhandledUiException`/`UnobservedTaskException`；未知 `CustomEvent` 回退；损坏 JSON 行跳过并警告；`-Level Warning` 包含 Warning/Error/Fatal |
+| 事件过滤 | 逗号分隔 `-Event ApplicationStarting,ApplicationExiting` 在 `pwsh -File` 下成功返回两条；未知 `CustomEvent` 在 `-Level Debug` 下以回退文本显示 |
+| `-Follow` | 启动后追加一条 `PreferencesSaved`，stdout 只出现新行的中文摘要（旧 `ApplicationStarting` 不重复）；UTF-8 重定向正确；无残留 show-logs/pwsh 进程 |
+| 回归 | 未改 C#、NuGet、运行时行为；90 项测试仍通过（Infrastructure 75 + UI 15）；仅新增/修改 PowerShell 脚本与文档 |
+
+#### 要理解的概念
+
+1. **存储与展示分离**：JSONL 是给 Serilog、后续自动化与诊断包的原始事实；中文展示是“视图”。直接把日志文件改成中文/缩进会破坏机器读取，也会让日志词典逻辑和写出逻辑耦合。现在原始 JSON 仍在 `-Details` 可见，中文只是摘要。
+2. **事件词典而非逐条翻译**：模板/事件名稳定，错误码是枚举式值；同一词典可以给配置、偏好、启动、异常事件一致的中文。词典不认识的事件保留原始英文回退，保证向前兼容、不丢信息。未来 UI 查看器应复用同一事件名/中文摘要/详情分层。
+3. **先给人结论，再给原始细节**：默认单行讲清“是什么 + 关键字段/路径 + 错误码”；`-Details` 才显示异常逐行堆栈、结构化字段和原始 JSON。这样扫日志能先找到问题事件，再下钻，不靠肉眼解析 JSON。
+4. **只读与不阻塞应用**：脚本以共享只读打开日志，配合应用当前写入；不改文件、不发网络请求、不在启动关键路径加任何工作（只是开发/排障工具）。`-Follow` 用增量偏移，不用反复全量加载。
+5. **脚本也有边界测试**：PowerShell 把逗号参数当字符串、重定向编码这类差异会造成“看似功能没问题但实际不能用”的陷阱；用真实 `pwsh -File` 调用验证过，才敢写进约定。
+
+#### 未验证/未包含
+
+- **UI 日志查看器仍未实现**（用户已知后续目标）：后续放诊断/维护页、按需加载、只读；不要将读文件/Serilog 依赖放进 `ForgeLine.UI`，也不要用启动画面或首屏成本换日志页。
+- 没有日志上传、远程日志、脱敏矩阵、按设备/通道字段（M1 再添加）；没有颜色主题可配置/高亮搜索等 UI 功能；`-Follow` 未在长期跨午夜/高吞吐/10 MiB 滚动压力下测试。
+- 词典是脚本内置，不是独立可版本化的数据文件；未来 UI 需抽取/复用这些映射。未知事件可读性仍依赖回退英文。
+- 未改变 `GlobalExceptionBoundary`/Dispatcher 异常的实际注入覆盖（仍沿用 M0-06c 未验证边界）。
+
+**状态**：M0-06e 已完成，M0-06 重新标记为全部完成；**M0-07c 已按用户要求暂缓**、M0-07 未关闭、M0-08 CI/收口等待。下一步由用户确认（恢复 M0-07c 或指定新的小步骤）。详见 [LOGGING.md](../docs/conventions/LOGGING.md)。

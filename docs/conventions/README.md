@@ -9,7 +9,7 @@
 - [UI_THEME.md](UI_THEME.md)：语义颜色 token、深浅色板、对比度门槛与资源键测试规则（M0-04a）。
 - [SHELL.md](SHELL.md)：Shell 布局、窗口标题栏/控制按钮、单一 Prism 导航、菜单选中态回写与 Region 边界（M0-05）。
 - [CONFIG.md](CONFIG.md)：已实现的基础配置 v1（只读 JSON、严格校验、字段级错误与测试）。
-- [LOGGING.md](LOGGING.md)：已实现的 Serilog 文件日志、JSON 行格式、配置级别与失败降级（M0-06c）。
+- [LOGGING.md](LOGGING.md)：已实现的 Serilog 文件日志、JSON 行格式、配置级别与失败降级（M0-06c）；中文只读查看脚本/事件词典（M0-06e）；UI 日志查看器未包含。
 - [ERROR_HANDLING.md](ERROR_HANDLING.md)：WPF Dispatcher / AppDomain / 未观察任务异常边界（M0-06c）。
 - [PREFERENCES.md](PREFERENCES.md)：用户偏好 v1、原子保存/损坏备份、窗口位置校验与首屏主题/窗口应用（M0-06d）。
 - [STARTUP.md](STARTUP.md)：T0/T1/T2、分段计时标记、单条 `StartupSummary` 日志、采样器与当前开发机热启动基线（M0-07a/07b；目标工控机/冷启动待 M0-07c）。

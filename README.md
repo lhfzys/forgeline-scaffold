@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-07a/07b 已完成当前开发机 Release 热启动基线，M0-07 尚未关闭。** Host 从 App 构造到首屏可操作记录单调计时标记并写一条结构化 `StartupSummary`（[测量口径](docs/conventions/STARTUP.md)）。12 个有效 Release 热启动样本：外部启动前→T2 p50≈1113.8 ms、p95≈1169.7 ms；[ADR-0007](docs/adr/0007-startup-budget.md) 暂定热启动 p95≤1500 ms，本机样本满足，原始证据在 [热启动样本](docs/evidence/M0-07b-warm-startup.json)。**目标参考工控机与系统重启冷启动未测（M0-07c）**；当前 90 项测试通过，仍未有业务或 PLC 连接，跟随系统/保存失败 UI 提示等边界未实现。
+**M0-06e 已完成中文只读日志查看，M0-07a/07b 已完成当前开发机 Release 热启动基线；M0-07 尚未关闭，M0-07c 目标机/冷启动按用户要求暂缓。** 日志文件保持 JSONL，`scripts/show-logs.ps1` 可把配置/偏好/启动/异常事件显示为中文单行摘要，并支持级别/事件过滤、详情和实时跟踪（[用法](docs/conventions/LOGGING.md)）。12 个有效 Release 热启动样本：外部启动前→T2 p50≈1113.8 ms、p95≈1169.7 ms；暂定热启动 p95≤1500 ms 见 [ADR-0007](docs/adr/0007-startup-budget.md)，原始证据在 [热启动样本](docs/evidence/M0-07b-warm-startup.json)。当前 90 项测试通过；仍未有业务或 PLC 连接，UI 日志查看器/跟随系统/保存失败提示等未实现。
 
 ## 先读哪些文档
 
@@ -18,7 +18,7 @@
 6. [学习记录](docs/LEARNING_LOG.md)：每个微步骤做了什么、验证结果、应理解的概念与未验证边界。
 7. [主题与语义颜色约定](docs/conventions/UI_THEME.md)：色板 token、对比度门槛与资源键检查规则。
 8. [基础配置 v1 约定](docs/conventions/CONFIG.md)：只读 JSON、严格校验、字段级错误与测试。
-9. [文件日志约定](docs/conventions/LOGGING.md)：Serilog 文件日志、JSON 行、配置级别与降级。
+9. [文件日志与中文查看约定](docs/conventions/LOGGING.md)：Serilog JSONL、配置级别与降级、`show-logs.ps1` 中文事件词典和用法。
 10. [全局异常边界](docs/conventions/ERROR_HANDLING.md)：Dispatcher / AppDomain / 未观察任务异常处理与已验证范围。
 11. [配置、用户偏好与日志边界 ADR](docs/adr/0006-settings-preferences-and-logging.md)：JSON v1、原子保存、Serilog 边界与全局异常。
 12. [用户偏好与首屏应用](docs/conventions/PREFERENCES.md)：v1 偏好 schema、原子保存/损坏恢复、窗口位置与主题首屏应用。
@@ -72,4 +72,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 90 项：UI 15 + Infrastructure 75；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。采样命令：`pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1`（Release、PowerShell 7.5+，仅热启动）。日志在每用户 `%LOCALAPPDATA%\ForgeLine\Logs`，偏好文件在 `%LOCALAPPDATA%\ForgeLine\preferences.json`；CI 后续继续补齐。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 90 项：UI 15 + Infrastructure 75；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。采样命令：`pwsh -NoProfile -File .\scripts\measure-startup.ps1 -Runs 12 -WarmupRuns 1`（Release、PowerShell 7.5+，仅热启动）。日志查看：`pwsh -NoProfile -File .\scripts\show-logs.ps1`（默认中文摘要；`-Level Warning`、`-Event StartupSummary`、`-Details`、`-Follow`）。日志在每用户 `%LOCALAPPDATA%\ForgeLine\Logs`，偏好文件在 `%LOCALAPPDATA%\ForgeLine\preferences.json`；CI 后续继续补齐。

@@ -176,3 +176,4 @@ T0 进程启动
 - Host 接线：App 构造期加载偏好（错误写 `PreferencesLoadError` 结构化字段，不写坐标/全文）；`CreateShell()` 解析窗口前把 `ThemePreference` 映射到 `ThemeMode` 并应用；`MainWindow` 构造期应用普通 bounds/最大化，`OnClosing` 用普通/`RestoreBounds` 保存；`UserPreferencesCoordinator` 在主题切换/关闭时保存并记录 `PreferencesSaved`/`PreferencesSaveFailed`。保存失败/偏好不可用目前只记日志，无界面提示。
 - 验证：Infrastructure 72 项 + UI 15 项 = **87 项** Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。真实 CUA 三次启动：无偏好→Dark 1280×800；切 Light、最大化关闭→文件保存 Light+普通 bounds+Maximized；重启 Light 最大化；切回 Dark、还原关闭→重启 Dark 1280×800；损坏 theme/width 的偏好启动后回退默认并记录字段错误，切 Light 后产生 invalid 备份并写有效新文件（测试后恢复原偏好、清理测试备份）。详见 [PREFERENCES.md](../conventions/PREFERENCES.md)。
 - 全部 M0-06 已实现；未验证/未包含：跟随系统、多显示器混合 DPI、最小化关闭保留此前最大化状态、保存失败 UI 提示、跨进程并发合并。
+- M0-06e 增补：`scripts/show-logs.ps1` 只读展示 JSONL 日志，中文事件词典/级别颜色/筛选/详情/跟踪；不改日志文件格式与 Serilog 边界。UI 日志查看器仍未包含，后续放诊断/维护页并复用事件词典。
