@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-06b 已完成。** 新增 [ForgeLine.Infrastructure](platform/infra/ForgeLine.Infrastructure/ForgeLine.Infrastructure.csproj)（`net10.0`，无项目/包引用）与其测试：实现了 [只读基础配置 v1](docs/conventions/CONFIG.md) 的模型、默认值、严格 JSON 校验、字段级错误与 `Loaded`/`Missing`/`Invalid`/`Unreadable` 结果；新增 33 项测试全部通过，总计 48 项。尚未写用户偏好、日志/异常边界，也没有接入 Desktop。M0-05 的主题/可导航 Shell 仍可构建运行：`ForgeLine.Desktop` 有 WPF-UI `TitleBar`、`ThemeService` 深浅切换、两个经唯一 Prism 导航切换的占位页；尚无业务或 PLC 连接。下一步 M0-06c 加入并验证 Serilog 与异常边界。
+**M0-06c 已完成。** `ForgeLine.Infrastructure` 已实现[只读基础配置 v1](docs/conventions/CONFIG.md)、[Serilog 文件日志](docs/conventions/LOGGING.md)与[全局异常边界](docs/conventions/ERROR_HANDLING.md)；Host 启动时读取配置、创建日志、安装异常边界，并已实际写出 JSON 行启动/退出日志（含 `UtcTimestamp`）。当前 66 项测试通过。尚未实现用户偏好/窗口主题持久化与首屏应用（下一步 M0-06d）；Dispatcher 崩溃弹窗路径已接线但未真实异常注入。Desktop 有可导航的主题 Shell 与两个占位页；尚无业务或 PLC 连接。
 
 ## 先读哪些文档
 
@@ -17,8 +17,10 @@
 5. [ADR 索引](docs/adr/README.md)：已经落盘的关键决策。
 6. [学习记录](docs/LEARNING_LOG.md)：每个微步骤做了什么、验证结果、应理解的概念与未验证边界。
 7. [主题与语义颜色约定](docs/conventions/UI_THEME.md)：色板 token、对比度门槛与资源键检查规则。
-8. [基础配置 v1 约定](docs/conventions/CONFIG.md)：只读 JSON、严格校验、字段级错误与测试（用户偏好/日志待后续）。
-9. [配置、用户偏好与日志边界 ADR](docs/adr/0006-settings-preferences-and-logging.md)：JSON v1、原子保存、Serilog 边界与全局异常。
+8. [基础配置 v1 约定](docs/conventions/CONFIG.md)：只读 JSON、严格校验、字段级错误与测试。
+9. [文件日志约定](docs/conventions/LOGGING.md)：Serilog 文件日志、JSON 行、配置级别与降级。
+10. [全局异常边界](docs/conventions/ERROR_HANDLING.md)：Dispatcher / AppDomain / 未观察任务异常处理与已验证范围。
+11. [配置、用户偏好与日志边界 ADR](docs/adr/0006-settings-preferences-and-logging.md)：JSON v1、原子保存、Serilog 边界与全局异常。
 
 ## 公司电脑 / 家里电脑切换
 
@@ -67,4 +69,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 48 项：UI 15 + Infrastructure 33；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。当前 Desktop 是已有两页占位导航的 Shell；配置/偏好接入、日志与 CI 后续继续补齐。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 66 项：UI 15 + Infrastructure 51；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。日志在每用户 `%LOCALAPPDATA%\ForgeLine\Logs`；偏好接入与 CI 后续继续补齐。

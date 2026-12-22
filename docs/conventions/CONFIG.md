@@ -1,13 +1,13 @@
 # 基础配置 v1（M0-06b 已实现）
 
-> 状态：M0-06b 已落盘并测试**只读基础配置**；用户偏好存储、Serilog 日志与异常边界、Desktop 首屏接线尚未实现（见 [ADR-0006](../adr/0006-settings-preferences-and-logging.md) 的 M0-06c/06d）。
+> 状态：M0-06b 已落盘并测试**只读基础配置**；M0-06c 已加入 Serilog 日志/异常边界并在 Host 中读取本配置；用户偏好存储与 Desktop 首屏偏好接线尚未实现（M0-06d）。
 
 ## 1. 文件与只读契约
 
 - 约定位置：`<AppContext.BaseDirectory>/config/forgeline.json`；**应用只读、永不改写**。M0-06b 尚未接 Desktop，因此默认路径解析/复制模板/首屏加载还没接线。
 - API 接收明确路径（测试使用临时目录）：`BaseConfigurationLoader.Load(string filePath)`；不提供写入 API，也不创建文件/目录。
 - 代码：[BaseConfigurationLoader.cs](../../platform/infra/ForgeLine.Infrastructure/Configuration/BaseConfigurationLoader.cs)、[BaseConfiguration.cs](../../platform/infra/ForgeLine.Infrastructure/Configuration/BaseConfiguration.cs)、[ConfigurationError.cs](../../platform/infra/ForgeLine.Infrastructure/Configuration/ConfigurationError.cs)、[BaseConfigurationLoadResult.cs](../../platform/infra/ForgeLine.Infrastructure/Configuration/BaseConfigurationLoadResult.cs)。
-- `ForgeLine.Infrastructure` 是 `net10.0` 类库，目前无项目引用、无 NuGet 包引用；不引用 WPF/Prism/UI。测试项目为 `ForgeLine.Infrastructure.Tests`。
+- `ForgeLine.Infrastructure` 是 `net10.0` 类库，无项目引用；基础配置加载器本身只用 BCL `System.Text.Json`。M0-06c 起项目引入了 Serilog/Serilog.Sinks.File 供日志使用（见 [LOGGING.md](LOGGING.md)），但不引用 WPF/Prism/UI。测试项目为 `ForgeLine.Infrastructure.Tests`。
 
 ## 2. v1 schema
 
@@ -54,10 +54,10 @@ foreach (var error in result.Errors)
 - 缺失文件返回默认值且不创建文件；不可读路径（以目录路径模拟）返回 `Unreadable`，不抛出。
 - 未知顶层/日志字段、错误大小写/未知级别、错误根类型、非整数/不支持版本、缺失 `schemaVersion`、`logging` 非对象、重复字段都返回 `Invalid`，整份用默认值，并定位到 JSON 路径。
 - UTF-8 BOM、尾随逗号和损坏 JSON 被拒绝；损坏 JSON 给出解析行/字节位置。
-- `dotnet test ForgeLine.slnx -c Debug` / `Release`：Infrastructure 33 项全部通过，UI.Tests 15 项全部通过；`CI=true dotnet restore --locked-mode` 通过；Debug/Release 构建 0 警告 0 错误。
+- 基础配置部分 33 项测试；M0-06c 后 Infrastructure 测试合计 51 项、UI.Tests 15 项，Debug/Release 全部通过；`CI=true dotnet restore --locked-mode` 通过；Debug/Release 构建 0 警告 0 错误。
 
 ## 5. 尚未包含
 
-- 不读取/写入用户偏好（M0-06d）；不写原子文件（M0-06d）；不加 Serilog/不写日志/异常边界（M0-06c）。
-- 不把基础配置接到 Desktop 首屏、不提供默认路径 helper 或配置模板复制；没有配置页面，也没有热重载/文件监视。
+- 不读取/写入用户偏好（M0-06d）；不写原子文件（M0-06d）。
+- 基础配置本身不写日志；日志/异常边界由 M0-06c 的独立组件实现并已在 Host 启动时读取本配置（默认路径 helper 已提供、模板已复制到输出目录）；尚无配置页面，也没有热重载/文件监视。
 - 没有 `schemaVersion > 1` 的迁移、没有超大文件/空字节流/非 Windows 换行等专项测试；M0-06b 的严格策略不表示以后可以随意增加字段——变更 schema 需先更新 ADR 和测试。

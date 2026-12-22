@@ -42,6 +42,8 @@
 | `Prism.DryIoc` | 8.1.97 | MIT | 宿主、模块、Region、导航、容器 |
 | `MediatR` | 12.4.1 | Apache-2.0 | 进程内请求/命令/通知 |
 | `Polly.Core` | 8.9.1 | BSD-3-Clause | 显式 resilience pipeline |
+| `Serilog` | 4.4.2 | Apache-2.0 | 结构化日志（仅 Infrastructure，M0-06c 实际加入并验证） |
+| `Serilog.Sinks.File` | 8.0.0 | Apache-2.0 | JSON 行文件日志、滚动和保留（仅 Infrastructure） |
 
 测试项目使用（仅测试，不进产品输出）：
 
@@ -77,7 +79,7 @@ M0-03b/03c 对 `ForgeLine.UI` 与 `ForgeLine.Desktop` 的 Debug/Release 构建�
 .\artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe
 ```
 
-M0-03c 已验证它能打开标题为 `ForgeLine` 的空壳窗口并正常关闭。CI 锁定还原可显式验证：
+M0-03c 已验证它能打开标题为 `ForgeLine` 的窗口，当前 M0-06c 的 Shell 仍可正常打开并写启动日志。CI 锁定还原可显式验证：
 
 ```powershell
 $env:CI = 'true'
@@ -92,4 +94,4 @@ dotnet test ForgeLine.slnx -c Debug
 dotnet test ForgeLine.slnx -c Release
 ```
 
-M0-04a 的 `ForgeLine.UI.Tests` 在 Debug/Release 均 15/15 通过（约 1 秒）。目前只有 UI 资源键/对比度测试；后续项目新增测试工程时沿用相同命令，CI 在 M0-08 接入。
+M0-06c 后 Debug/Release 测试合计 66 项通过：`ForgeLine.UI.Tests` 15 项（色板键/对比度）、`ForgeLine.Infrastructure.Tests` 51 项（基础配置校验 + 日志/异常边界）。CI 在 M0-08 接入。

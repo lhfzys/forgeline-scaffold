@@ -783,3 +783,67 @@ Grid
 - 未做配置热重载/文件监视、schema 迁移、超大文件/畸形深度攻击、非 Windows 平台或本地化错误文案；没有 UI 配置页。
 
 **下一步 M0-06c**：加入并实际验证 Serilog 4.4.2 + Serilog.Sinks.File 8.0.0（中央包管理/锁文件/构建），实现最小结构化文件日志初始化、由基础配置驱动的日志级别、全局异常边界和降级测试；不接 Desktop 主题/窗口偏好。详见 [M0 手册](iterations/M0.md)。
+
+### M0-06c — Serilog 文件日志、基础配置级别与全局异常边界
+
+**这一步回答：应用最早什么时候开始记日志、坏日志目录为什么不能拖垮启动、什么异常该记了以后退出、什么只记不改流程？**
+
+#### 做了什么
+
+- 在 `Directory.Packages.props` 正式登记并还原/构建验证：
+  - `Serilog 4.4.2`（Apache-2.0）
+  - `Serilog.Sinks.File 8.0.0`（Apache-2.0）
+  - Infrastructure 直接 `PackageReference`；Desktop 经 `ProjectReference` 使用；没有 `Microsoft.Extensions.Logging`/第二个容器。
+- Infrastructure 新增：
+  - [AppPaths.cs](../platform/infra/ForgeLine.Infrastructure/Storage/AppPaths.cs)：基础配置路径、每用户数据/日志目录（`%LOCALAPPDATA%\ForgeLine\Logs`）与日志文件名 helper；空 LocalAppData 返回 null，由 Host/Factory 降级。
+  - [AppLogging.cs](../platform/infra/ForgeLine.Infrastructure/Logging/AppLogging.cs)：`AppLoggingFactory.Create(logDirectory, AppLogLevel)`、`AppLogging`（可重复 Dispose、`FileLoggingEnabled`、`LogDirectory`、`InitializationFailure`）；`TraceLogSink` fallback；`UtcTimestampEnricher`；`AppLogLevel` → Serilog `LogEventLevel` 映射。
+  - [GlobalExceptionBoundary.cs](../platform/infra/ForgeLine.Infrastructure/Logging/GlobalExceptionBoundary.cs)：`AppDomain.UnhandledException` 与 `TaskScheduler.UnobservedTaskException` 的实际订阅/释放。
+  - `Properties/AssemblyInfo.cs`：`InternalsVisibleTo("ForgeLine.Infrastructure.Tests")` 供测试 internal 处理入口。
+- Host 接线：
+  - [App.xaml.cs](../platform/hosts/ForgeLine.Desktop/App.xaml.cs) 构造函数开头：读取基础配置 `AppContext.BaseDirectory/config/forgeline.json` → `AppLoggingFactory.Create` → `GlobalExceptionBoundary`（终止 flush 回调传 `_logging.Dispose`）→ 订阅 WPF `DispatcherUnhandledException` → 记录启动/配置事件。`OnExit` 记录 `ApplicationExiting {ExitCode}`，取消订阅并释放 logger。
+  - 新增 [config/forgeline.json](../platform/hosts/ForgeLine.Desktop/config/forgeline.json) 模板（schemaVersion 1 + `logging.minimumLevel: Information`），csproj 复制到输出目录；基础配置仍只读。
+  - Desktop 的 ProjectReference 增加 `ForgeLine.Infrastructure`；锁文件已更新。
+- 新增测试：`AppLoggingTests` 与 `GlobalExceptionBoundaryTests`（日志 JSON 行/UTC 属性/级别过滤/级别映射/目录失败 fallback/空目录 fallback/重复 Dispose/路径；异常终止 flush、非终止、未观察任务 SetObserved、重复 Dispose）。
+
+#### 日志格式与实现细节
+
+- 文件：`%LOCALAPPDATA%\ForgeLine\Logs\forgeline-YYYYMMDD.log`；`JsonFormatter(renderMessage: true)`，逐行 JSON、UTF-8 无 BOM；`RollingInterval.Day`、`fileSizeLimitBytes = 10 MiB`、`rollOnFileSizeLimit = true`、`retainedFileCountLimit = 14`、`buffered = false`、`flushToDiskInterval = 1 秒`。正常退出/终止 flush 调用 `Dispose`。
+- Serilog 默认 JSON `Timestamp` 是**带本地偏移**的 ISO-8601（例如 `+08:00`），不一定是 UTC。为落实 ADR 的 UTC 可检索字段，加入 `UtcTimestampEnricher`，每个事件的 `Properties.UtcTimestamp` 是带 `Z` 的 UTC 时间；这一点已由真实日志和日志测试验证，不能把顶层 `Timestamp` 误称为 UTC。
+- `AppLoggingFactory.Create`：
+  - 目录可用：创建目录 → `LoggerConfiguration.MinimumLevel.Is(mapped)` → `WriteTo.File(...)` → `CreateLogger`；
+  - 目录为 null/空/空白、创建目录或文件 sink 失败：返回只写 `System.Diagnostics.Trace` 的 logger；`FileLoggingEnabled=false`、`InitializationFailure` 含异常类型/消息；随后写日志不抛新异常。
+  - 过滤由配置级别驱动（例如 Warning 会过滤 Information）；级别映射与大小写已由配置加载器和日志测试覆盖。
+- Host 启动事件：`ApplicationStarting` → `FileLoggingInitialized`（失败为 `FileLoggingUnavailable`）→ `ConfigurationLoaded`（/ `ConfigurationMissingUsingDefaults` / 每条字段错误的 `ConfigurationValidationError`）→ 退出 `ApplicationExiting`。`ConfigurationValidationError` 带 `ConfigurationStatus`、`ErrorCode`、`JsonPath`、`ConfigurationPath`、`Detail`，不记录完整配置文件。
+- 全局异常：
+  - AppDomain：有 Exception 写 Fatal（带异常与 `IsTerminating`）；非 Exception 对象写 Fatal 类型信息；`IsTerminating=true` 时调用 flush 回调。自身日志失败→Trace。
+  - 未观察任务：Error（带 `ExceptionCount`）→ `SetObserved()`，不弹窗/不退出 UI。
+  - WPF Dispatcher（Host）：Fatal → 一次简短中文 `MessageBox` → `Shutdown(1)`；`e.Handled=true`；处理程序重入直接关闭。**这条 WPF 路径仅接线/编译，未做真实异常注入实测**。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 包/锁文件 | `Serilog 4.4.2`、`Serilog.Sinks.File 8.0.0` 在中央文件；Infrastructure 顶层包实际为这两个；Desktop 锁文件有对应传递项；`CI=true --locked-mode` 通过 |
+| 测试 | `ForgeLine.Infrastructure.Tests` 51/51（原 33 + 新 18），`ForgeLine.UI.Tests` 15/15；Debug/Release 均通过；合计 **66 项** |
+| 构建 | Debug/Release 全解决方案 0 警告 0 错误；`App` 构造期日志/异常接线通过编译 |
+| 真实启动 | CUA 打开 Desktop，窗口标题 ForgeLine，Overview 正常；`%LOCALAPPDATA%\ForgeLine\Logs\forgeline-20261222.log` 实际写出 Startup、FileLoggingInitialized、ConfigurationLoaded、ApplicationExiting；逐行 JSON、无 BOM，`Properties.UtcTimestamp` 带 `Z`；关闭后残留进程 0 |
+| 真实配置坏输入 | 临时把**输出目录** config 改成 `"minimumLevel":"trace"` + 未知 `"typo": true`（未改仓库源模板）；重新打开 Desktop 仍显示 Overview/SHELL；日志出现两条 `ConfigurationValidationError`：`InvalidValue` at `$.logging.minimumLevel`、`UnknownProperty` at `$.typo`；随后恢复输出配置 |
+| 日志目录失败 | `AppLoggingTests` 中把日志目录放在一个普通文件之下，Factory 返回 Trace fallback 且写日志不抛；null/空目录同样 fallback |
+| 尚未注入 | WPF Dispatcher 异常弹窗/退出、AppDomain 真实终止、14 文件/10 MiB/跨天滚动压力没有真实运行演练；仅单元测试逻辑和配置/真实启动验证 |
+
+#### 要理解的概念
+
+1. **结构化日志先有字段、后有文字**：`logger.Warning("ConfigurationValidationError ...", error.Code, error.JsonPath, ...)` 让 JSON 里保留可查询字段，而不是把信息拼进一坨字符串；级别/模板/属性由 Serilog 负责编码。
+2. **日志初始化本身必须能失败而不拖垮应用**：日志不能成为启动单点故障。`Create` 遇到目录/权限/文件打开失败返回 Trace fallback 并暴露原因，Host 继续运行；`flushToDiskInterval` + Dispose 是在少量崩溃持久性与 I/O 成本间的取舍。
+3. **UTC 与本地时间不是同一字段**：Serilog 的 `Timestamp` 带本地偏移；另加 `UtcTimestamp`（`Z`）才能跨时区/机器一致检索，不能凭“看起来像 ISO 字符串”就当作 UTC。
+4. **异常边界是按来源分层的**：WPF UI 线程未知异常应提示并安全退出；AppDomain 致命异常无法恢复，只能尽力记 Fatal 并 flush；未观察任务异常可标记已观察后继续。把三者都“吞掉继续”是错误设计。
+5. **依赖真正加入才算基线**：M0-06a 只查了 NuGet 元数据；本步才实际把 Serilog 加入中央版本/锁文件、还原、构建、跑测试和写真实日志。ADR 的决策和实现证据要分开记录。
+
+#### 本步没有验证/未包含什么
+
+- 用户偏好/窗口与主题持久化、首屏前应用偏好、保存/恢复失败处理（M0-06d）；尚未注册偏好存储。
+- WPF Dispatcher 未处理异常的实际弹窗/退出验证（仅接线、编译和基础设施边界测试）；AppDomain 真实终止也未在测试中触发。
+- 日志滚动的长时间压力（14 文件/10 MiB/跨天）、低磁盘/权限失败的 UI 提示、日志查看/上传、脱敏的完整工具链。
+- 没有 `Microsoft.Extensions.Logging` 集成、没有第二容器、没有业务/PLC 日志；没有把日志暴露给 UI 库。
+
+**下一步 M0-06d**：实现用户偏好 v1 存储（原子保存、损坏/未知版本备份、失败回退），Host 在首屏前应用主题与窗口偏好并保存；真实 CUA 验证重启保持。详见 [M0 手册](iterations/M0.md)。

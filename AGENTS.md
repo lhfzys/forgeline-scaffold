@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-06b 已完成；下一步 M0-06c 加入并验证 Serilog 文件日志、配置日志级别与全局异常边界**。配置/偏好/日志边界已由 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md) 决定；`ForgeLine.Infrastructure` 已创建并实现只读基础配置 v1（33 项测试，规则见 [CONFIG.md](docs/conventions/CONFIG.md)），尚未写用户偏好、日志或异常边界实现，也未接 Desktop。Desktop 已有主题/可导航 Shell（WPF-UI `FluentWindow` + `TitleBar`、两个占位页经 Prism 切换）；尚无业务或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-06c 已完成；下一步 M0-06d 实现用户偏好 v1 的原子存储，并在 Host 首屏前应用/保存主题与窗口偏好**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；`ForgeLine.Infrastructure` 已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志与全局异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)），Host 启动时已实际写日志。尚未实现用户偏好/窗口主题偏好持久化与首屏应用；Desktop 已有主题/可导航 Shell（WPF-UI `FluentWindow` + `TitleBar`、两个占位页经 Prism 切换）；尚无业务或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -51,7 +51,7 @@ templates/                              模块模板；M2 验证后再固化
 - 驱动只实现契约并使用 Core 中公开的连接原语；不引用 UI、模块、宿主或其它驱动。
 - 模块（Prism `IModule`）只引用 Contracts、UI 和 Prism；不能引用驱动或 `Infrastructure` 实现，不能引用其它模块。
 - `Desktop` 只做组合与 Shell；业务规则、设备逻辑、协议细节和视觉样式分别进入正确项目。
-- `ForgeLine.Infrastructure` 已在 M0-06b 创建（`net10.0`、无项目/包引用）：目前只包含基础配置 v1 加载/校验；不引用 UI/WPF/Prism，UI 也不引用它。后续加入的偏好存储/日志也只能依赖通用 .NET/基础设施包；不得把 Serilog 或文件路径泄漏到 UI 库。
+- `ForgeLine.Infrastructure` 是 `net10.0` 非 WPF 项目（M0-06b 创建，M0-06c 加入 Serilog 4.4.2 / Serilog.Sinks.File 8.0.0）：目前包含基础配置 v1、日志初始化与全局异常边界；无项目引用，不引用 UI/WPF/Prism，UI 也不引用它。Desktop 已引用 Infrastructure；Serilog 与文件路径不得泄漏到 UI 库。
 - **构建产物统一到仓库根 `artifacts/`**：根 `Directory.Build.props` 已启用 `UseArtifactsOutput` 并把 `ArtifactsPath` 指向仓库根；不要在项目级覆盖 `OutputPath`/`BaseOutputPath`/`IntermediateOutputPath`/`ArtifactsPath`，不要改回各子项目内的 `bin`/`obj`。程序集按 `<项目名>/<配置>` 分目录（如 `artifacts/bin/ForgeLine.UI/debug`）；`artifacts/` 不入库，发布路径另行 ADR/脚本确定。不要使用所有项目共用的扁平 `bin/Release`。
 - `MediatR` 负责应用层命令/查询/通知；Prism EventAggregator 只负责 UI/导航消息，不重复承载同一件事。
 - `Polly` 按操作建管道：读可有总时限的重试/退避；写默认一次；连接恢复由设备监督器负责；不层层嵌套超时与重试。
@@ -70,7 +70,7 @@ templates/                              模块模板；M2 验证后再固化
 - 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。主题偏好持久化/跟随系统尚未实现，属于 M0-06/后续。
 - Shell 的 WPF-UI `FluentWindow` 必须保留 `ExtendsContentIntoTitleBar="True"` 与带 `ShowMinimize/ShowMaximize/ShowClose` 的 `ui:TitleBar`（M0-05a 已验证）；没有它就没有窗口按钮和可拖动的标题栏命中区。Prism 的 `ContentControlRegionAdapter` 要求 Region 宿主的 `Content` 初始为空：`ContentRegionHost` 保持空，静态占位放独立覆盖层（详见 [SHELL.md](docs/conventions/SHELL.md)）。
 - WPF-UI `NavigationViewItem` 只做菜单外观：**不设置 `TargetPageType`**（否则 WPF-UI 会调用自带 `NavigateInternal`），通过 `Command` 发起 Prism `RequestNavigate`；菜单 `IsActive` 只由 Prism 导航成功结果（`NavigationResult.Result == true`）回写，不能在点击时先行改变选中态。首次成功导航后隐藏 `ContentPlaceholder`；同一路由重复激活不重复导航。当前没有返回/前进 UI 或 WPF-UI 导航服务。
-- 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。当前仅只读基础配置 v1 已实现/测试（[CONFIG.md](docs/conventions/CONFIG.md)）；用户偏好、原子保存、Serilog、异常边界和 Desktop 接线仍未实现。
+- 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。只读基础配置 v1、Serilog 文件日志与全局异常边界已实现/测试；用户偏好/原子保存/首屏偏好接线仍未实现。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -83,7 +83,7 @@ templates/                              模块模板；M2 验证后再固化
 - MediatR 与 Prism 共用同一个 DryIoc 容器：把 DryIoc 容器本身注册为 `IServiceProvider`，显式注册 `IMediator` 和所需的请求处理器；不建第二套 Microsoft DI 容器，不调用默认 `AddMediatR` 做全程序集扫描（M0-02e 已验证该路径）。Polly 用 `ResiliencePipelineBuilder` 按操作显式建管道；写操作仍不得自动重试。
 - NuGet 版本统一由仓库根 `Directory.Packages.props` 中央管理（中央包管理），项目里的 `PackageReference` 不写 `Version`；新增/升级包只改中央版本文件并记录理由/许可。正式仓库的中央文件、`Directory.Build.props`（警告按错误、nullable、锁文件）与 `.editorconfig` 已在 M0-03a 落盘；细则见 [BUILD.md](docs/conventions/BUILD.md)。
 - M0-03b 首次真实验证：`ForgeLine.UI` 的 `packages.lock.json` 已入库（WPF-UI 4.3.0 + 传递 WPF-UI.Abstractions 4.3.0）；`CI=true` 下 `dotnet restore --locked-mode` 通过；以后每个正式项目的锁文件也必须提交。
-- ADR-0006 选定的日志基线是 `Serilog 4.4.2` + `Serilog.Sinks.File 8.0.0`（NuGet 元数据已查：Apache-2.0、net10.0 目标）。**尚未加入中央包管理/锁文件/构建**；M0-06c 实际加入并验证后才算正式依赖基线，不得提前写“已验证/已使用”。
+- M0-06c 已正式加入并验证日志基线：`Serilog 4.4.2` + `Serilog.Sinks.File 8.0.0`（Apache-2.0，中央包管理/锁文件/还原/Debug+Release 构建通过，Infrastructure 直接引用；不引入 Microsoft.Extensions.Logging 宿主或第二容器）。
 - WPF-UI 集成注意：临时/测试项目根命名空间不要以 `.Wpf` 结尾，否则生成的 `Wpf.Ui.*` 会被解析到项目子命名空间；正式 `ForgeLine.UI`/`ForgeLine.Desktop` 不受此影响。
 - S7 协议库未定；M1 比较验证 1512 真机兼容性、类型/批量读、错误语义、维护状态与许可后再定版。
 - 新增依赖必须说明用途、许可和为什么现有依赖不够；升级主版本前先查许可和兼容性，并记录 ADR。
@@ -101,11 +101,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-06b：48/48 通过，其中 UI 15、Infrastructure 33；Release 同样通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c 已验证能打开标题 ForgeLine 的窗口并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-06c：66/66 通过，其中 UI 15、Infrastructure 51；Release 同样通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c/06c 已验证能打开标题 ForgeLine 的窗口、写启动日志并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-06c：加入 Serilog 4.4.2 + Serilog.Sinks.File 8.0.0（走中央包管理并更新锁文件）并用实际构建验证；实现结构化文件日志初始化、由基础配置驱动的日志级别、Dispatcher/AppDomain/UnobservedTask 全局异常边界与降级测试**；不接 Desktop 的主题/窗口偏好持久化。
+- 下一步是开发计划中的 **M0-06d：用户偏好 v1 存储（主题/普通窗口 bounds、原子保存、损坏/未知版本备份与失败回退）并在 Host 首屏前应用/保存主题与窗口偏好**；真实 CUA 验证重启保持；不提前宣称 Dispatcher 异常弹窗路径已实测。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

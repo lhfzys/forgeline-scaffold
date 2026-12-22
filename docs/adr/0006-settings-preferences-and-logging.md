@@ -160,3 +160,11 @@ T0 进程启动
 - 严格校验补充：UTF-8 BOM 拒绝、重复字段拒绝、JSON 注释/尾随逗号拒绝；错误带 `JsonPath`，语法错误带行/字节位置；读取/解析问题不抛异常。实现细节见 [CONFIG.md](../conventions/CONFIG.md)。
 - 验证：Debug/Release 测试 Infrastructure 33 项 + UI 15 项全部通过；Debug/Release 构建 0 警告 0 错误；`CI=true dotnet restore --locked-mode` 通过。尚未接 Desktop、未写用户偏好、未加 Serilog、未做日志/异常边界。
 - 本 ADR 中剩余的 M0-06c/06d 未验证项仍然有效。
+
+### M0-06c — Serilog 文件日志与全局异常边界已实现（2026-12-22）
+
+- 正式加入中央版本与锁文件：`Serilog 4.4.2`、`Serilog.Sinks.File 8.0.0`（Apache-2.0，net10.0）；实际还原/构建通过，Infrastructure 通过 PackageReference 使用，Desktop 经 ProjectReference 得到并显式引用 Infrastructure。
+- 新增 `AppLoggingFactory` / `AppLogging`：`%LOCALAPPDATA%\ForgeLine\Logs\forgeline-YYYYMMDD.log`，JSON Lines（`JsonFormatter(renderMessage: true)`）、UTF-8 无 BOM、UTC 字段 `Properties.UtcTimestamp`、每日 + 10 MiB 滚动、保留 14 个文件、1 秒 flushToDiskInterval；按基础配置 `logging.minimumLevel` 映射到 Serilog 级别。日志目录不可用/打开失败时降级为 `Trace` sink，`FileLoggingEnabled=false` 且 `InitializationFailure` 记录原因，不抛异常。
+- 新增 `GlobalExceptionBoundary`：`AppDomain.UnhandledException` → Fatal（带 `IsTerminating`，终止时调用 flush 回调）、`TaskScheduler.UnobservedTaskException` → Error（带 `ExceptionCount`）并 `SetObserved()`；自身异常只写 Trace。
+- Host 接线：`App` 构造函数最前读基础配置、创建日志与异常边界、订阅 `DispatcherUnhandledException`；`OnExit` 写 `ApplicationExiting` 并释放/取消订阅。`config/forgeline.json` 模板复制到输出目录。Dispatcher 处理路径：Fatal、一次简短中文弹窗、`Shutdown(1)`；**未进行真实 UI 异常注入，仍是未实测路径**。
+- 验证：Infrastructure 测试 51 项 + UI 15 项 = 66 项，Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。真实 Desktop 启动写出 ApplicationStarting/FileLoggingInitialized/ConfigurationLoaded/ApplicationExiting（含 `UtcTimestamp`）；临时坏输出配置仍打开 Shell 并在日志记录字段级 `ConfigurationValidationError`。保存偏好、窗口/主题首屏应用仍未实现（M0-06d）。

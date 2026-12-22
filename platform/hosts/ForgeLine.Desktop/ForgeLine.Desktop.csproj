@@ -7,7 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\infra\ForgeLine.Infrastructure\ForgeLine.Infrastructure.csproj" />
     <ProjectReference Include="..\..\ui\ForgeLine.UI\ForgeLine.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="config\forgeline.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
