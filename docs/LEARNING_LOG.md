@@ -257,3 +257,50 @@
 4. **收口也是任务**：只完成技术实验但留下临时目录、含糊状态和过期文档，会让下一步和换电脑都付出隐性成本。标记完成必须同时更新看板、证据、决策和清理结果。
 
 **下一步 M0-03a**：在正式仓库根建立构建与中央包管理基线（`.editorconfig`、`Directory.Build.props`、`Directory.Packages.props`），暂不创建应用项目。详见 [M0 手册](iterations/M0.md)。
+
+### M0-03a — 正式仓库级构建与中央包管理基线
+
+**这一步只回答：在创建第一个正式项目之前，整个仓库共享的语言设置、警告策略和 NuGet 版本应放在哪里？**
+
+本次没有创建或加入任何项目，`ForgeLine.slnx` 仍是空解决方案。
+
+#### 做了什么
+
+- `.editorconfig`：UTF-8、文件末尾换行、去行尾空白、缩进 4 空格；C#/XAML/项目文件 CRLF，JSON/YAML/Markdown LF；设置 Sorted usings、file-scoped namespace、大括号等偏好为 `suggestion`（不是强制阻断）。Markdown 保留行尾空白，因为有些 Markdown 语法依赖它。
+- `Directory.Build.props`：
+  - `LangVersion=latest`、`Nullable=enable`、`ImplicitUsings=enable`；
+  - `TreatWarningsAsErrors=true`（正式代码默认零警告）；
+  - `Deterministic=true`；
+  - `RestorePackagesWithLockFile=true`；
+  - 仅当环境变量 `CI=true` 时：`RestoreLockedMode=true`、`ContinuousIntegrationBuild=true`。
+  - **不写 `TargetFramework`/`UseWPF`**：各项目只声明自己需要的框架和 SDK 能力，避免未来纯 .NET 项目被迫依赖 WPF/Windows。
+- `Directory.Packages.props`：`ManagePackageVersionsCentrally=true`，登记四个已验证顶层版本：`WPF-UI 4.3.0`、`Prism.DryIoc 8.1.97`、`MediatR 12.4.1`、`Polly.Core 8.9.1`。正式项目的 `PackageReference` 之后只能引用不带 `Version` 的包名。
+- 新增 [BUILD.md](conventions/BUILD.md)，说明三个文件各自负责什么、为什么警告按错误、锁文件开关、包升级步骤、许可限制以及临时 spike 不得沿用正式中央文件。
+
+#### 验证结果
+
+| 验证 | 结果 |
+|---|---|
+| XML 语法 | 两个 props 文件可解析 |
+| MSBuild 实际求值 `Directory.Build.props` | `LangVersion=latest`、`Nullable=enable`、`ImplicitUsings=enable`、`TreatWarningsAsErrors=true`、`Deterministic=true`、`RestorePackagesWithLockFile=true` |
+| CI 条件属性（临时设 `CI=true` 求值后移除） | `RestoreLockedMode=true`、`ContinuousIntegrationBuild=true` |
+| 中央包项实际求值 | `ManagePackageVersionsCentrally=true`；4 个 `PackageVersion` 版本与 ADR-0005 一致 |
+| 空解决方案 | `dotnet build ForgeLine.slnx`：0 错误、1 个“找不到可还原的项目”的预期警告；`dotnet sln list` 无项目 |
+| 项目创建情况 | 无 `.csproj`、无 `obj/`、无 `packages.lock.json`（首个正式项目建立后才会生成锁文件） |
+
+#### 本步要理解的概念
+
+1. **`Directory.Build.props` 是 MSBuild 的“仓库默认属性”**：项目从所在目录向上找同名文件并自动导入。适合 `Nullable`、语言版本、确定性等“所有项目都一样”的设置；不适合把 WPF/Windows 这种项目级目标框架强加给所有项目。
+2. **`Directory.Packages.props` 是 NuGet 的“唯一版本表”**：文件里的 `<PackageVersion>` 只声明版本；项目里的 `<PackageReference>` 只声明“我依赖哪个包”。`ManagePackageVersionsCentrally=true` 打开该机制，版本升级时只改一个地方，避免每个项目各写一份、逐渐漂移。
+3. **中央版本表 ≠ 锁文件**：中央表决定“允许用哪个版本”；`RestorePackagesWithLockFile` 之后为每个项目生成 `packages.lock.json`，把整个还原图（包括传递依赖）固定下来；CI 的 `RestoreLockedMode` 在版本漂移时直接失败，而不是悄悄更新。两件事要同时做才可靠。
+4. **警告策略也是架构选择**：`TreatWarningsAsErrors` 让可空引用、过时 API、包兼容等警告在本地就阻断，而不是等发布后才发现。代价是要以“修复根因”为先；确实要禁止某条警告时必须有明确理由和最小范围。
+5. **基础文件不是项目文件**：这一步没有任何程序集生成；中央包管理是否真的在真实项目中生效、锁文件能否生成，要在下一步创建 `ForgeLine.UI` 并用 `dotnet restore/build` 实测，不能把 MSBuild 求值当作 NuGet 还原验证。
+
+#### 本步没有验证什么
+
+- 没有用真实 `.csproj` 执行 NuGet restore/build，也不应声称锁文件已经生成或中央版本已被 NuGet 强制消费；这属于 M0-03b 的首个验证点。
+- 没有运行 `dotnet format` 或验证 `.editorconfig` 在所有编辑器中的实际格式化效果；多数 C# 风格规则只是 `suggestion`。
+- 没有建立 CI/分支保护或发布流程；`CI=true` 属性只做了本地求值验证。
+- 本步只写正式仓库根，不创建项目、业务代码或测试工程。
+
+**下一步 M0-03b**：创建 `platform/ui/ForgeLine.UI` WPF 类库骨架，通过中央包管理只引用 WPF-UI，加入 `ForgeLine.slnx`，用真实还原/构建验证基线，并检查项目边界与首个 `packages.lock.json`。详见 [M0 手册](iterations/M0.md)。

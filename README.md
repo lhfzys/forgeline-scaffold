@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-02 已完成，验证门关闭。** 仓库外临时工程已通过 .NET 10 最小 WPF、WPF-UI 4.3.0 深浅主题、Prism 8.1.97 宿主/DI、模块/Region/导航、MediatR 12.4.1 请求/处理器与 Polly 8.9.1 retry pipeline，并已清理。验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。尚未创建正式应用项目；下一步 M0-03a：建立正式仓库级构建与中央包管理基线。
+**M0-03a 已完成。** M0-02 的 WPF/WPF-UI/Prism/MediatR/Polly 临时验证已关闭并清理，结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。正式仓库已建立 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 中央包管理与 [构建约定](docs/conventions/BUILD.md)。尚未创建正式项目；下一步 M0-03b：创建独立的 `ForgeLine.UI` WPF 类库骨架。
 
 ## 先读哪些文档
 
@@ -56,4 +56,4 @@ ForgeLine/
 
 ## 构建
 
-M0 尚未建立应用项目；目前只有空解决方案。应用项目建立后，构建、测试和发布命令由仓库脚本实测后写入这里和 `AGENTS.md`，不提前编造。
+M0-03a 已落盘正式构建属性与中央包管理；目前仍只有空解决方案，`dotnet build ForgeLine.slnx` 会有 1 个“找不到可还原项目”的预期警告。M0-03b 建立首个正式项目后，构建、测试和发布命令由实测后写入这里和 `AGENTS.md`，不提前编造。

@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。M0-02 验证门已关闭；下一微步骤：**M0-03a 仓库级构建与中央包管理基线**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
+> 最后更新：2026-12-22。M0-03a 已完成；下一微步骤：**M0-03b 创建独立的 `ForgeLine.UI` 类库骨架**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -60,7 +60,7 @@
 | P0-03 | 跨电脑接续与单步工作流 | `ENVIRONMENT.md`、`check-environment.ps1`、项目级 `forgeline-step` 技能与 M0 微步骤手册；第二台电脑可以只凭仓库恢复上下文、检查工具并知道下一单步。 | M0-01 | `[x]` |
 | M0-01 | 空解决方案与技术基线 | `ForgeLine.slnx`、`global.json`、`.gitignore`；记录 SDK 与仓库约定。 | P0-01 | `[x]` |
 | **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[x]` 验证门通过，spike 已清理，ADR-0005 落盘 |
-| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[ ]` 下一步 M0-03a |
+| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[~]` M0-03a 已通过，下一步 03b |
 | M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[ ]` |
 | M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` |
 | M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[ ]` |
@@ -101,7 +101,7 @@
 | M3-03 | 文档与交接演练 | 新同学按文档能从克隆到运行、切换主题、连仿真、读点表、查诊断、定位故障；记录缺少前提时如何降级；更新 AGENTS/规范。 | M3-01、M3-02 | `[ ]` |
 | M3-04 | v0.1.0 发布 | 全量验收、许可和已知限制清单；annotated tag；远程 push。 | M3-01～M3-03 | `[ ]` |
 
-## 5. M0-02 验证总结与下一迭代
+## 5. 迭代进展与下一步
 
 **M0-02 已于 2026-12-22 完成并关闭。** 仓库外临时工程和检查用控制台均清理，正式骨架不含探针代码。已通过：最小 WPF、WPF-UI 主题、Prism 宿主/DI、模块/Region/导航、MediatR/Polly 同容器。验证矩阵、限制与正式实现规则汇总在 [ADR-0005](adr/0005-verified-stack-baseline.md)。
 
@@ -112,7 +112,13 @@
 5. `[x]` `M0-02e` MediatR 请求/处理器与 Polly pipeline 在同一组合根可用——2026-12-22 已通过。
 6. `[x]` `M0-02f` 整合 ADR、清理临时工程、更新计划——2026-12-22 已完成。
 
-下一步 M0-03 已拆为：M0-03a 仓库级构建与包基线、M0-03b `ForgeLine.UI` 独立项目骨架、M0-03c `ForgeLine.Desktop` 正式宿主与可构建启动；细节见 [M0 手册](iterations/M0.md)。从 M0-03a 起才在正式仓库写构建/包管理文件与项目，不照搬临时烟测代码。
+### M0-03 微步骤
+
+1. `[x]` `M0-03a` 仓库级构建与包基线——2026-12-22 已通过：根 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 落盘，中央管理 WPF-UI 4.3.0、Prism.DryIoc 8.1.97、MediatR 12.4.1、Polly.Core 8.9.1；详情见 [BUILD.md](conventions/BUILD.md) 与学习记录。
+2. `[ ]` `M0-03b` `ForgeLine.UI` 独立项目骨架——下一步。
+3. `[ ]` `M0-03c` `ForgeLine.Desktop` 正式宿主与可构建启动。
+
+M0-03a 只写仓库级基线，没有创建项目；正式项目在 03b/03c 从干净文件开始，不照搬已删除的烟测代码。
 
 ## 6. 优化规则与停车区
 
@@ -159,3 +165,4 @@
 | 2026-12-22 | M0-02d Prism 模块、Region 与导航 | `SmokeModule : IModule` 注册两个导航视图，并在 `OnInitialized` 发起首次导航；`ContentControl` 用 `prism:RegionManager.RegionName="ContentRegion"` 承载。冒烟：Region 存在，初始 FirstPanel → SecondPanel → FirstPanel，三次 `NavigationResult.Result=True`、`Error=none`，Region.Views 从 1 增到 2；同一个 MainWindow，VM/服务容器引用一致；Dark/Light 截图可读。未使用 WPF-UI 导航服务。 | 通过（仅模块/Region/导航，MediatR/Polly 未验证）；详见学习记录 |
 | 2026-12-22 | M0-02e MediatR 12.4.1 与 Polly 8.9.1 | 顶层新增 MediatR 12.4.1、Polly.Core 8.9.1（项目引用无 Version）；把 DryIoc 容器注册为 `IServiceProvider`，同一容器中注册 `IMediator`、`ISender`、`IPublisher` 和 `CompositionProbeHandler`；MediatR 请求 20+22 返回 42/处理器名正确。Polly 显式 retry pipeline 对合成瞬态异常重试两次、总尝试 3 次后成功；Probe 与容器单例引用一致。构建 0 警告 0 错误；模块/导航、主题回归与普通启动均通过。 | 通过（仅合成烟测，无真实业务/PLC 策略）；详见学习记录 |
 | 2026-12-22 | M0-02f 收口与清理 | 新增 ADR-0005（已验证版本、组合规则、未验证边界）；ADR-0003 验证门关闭；删除全部 10 个仓库外临时目录（spike、包/截图、检查控制台），复查无残留、无 spike 进程；正式解决方案仍无项目。 | 通过；M0-02 完成 |
+| 2026-12-22 | M0-03a 构建与中央包基线 | 新增 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 与 `docs/conventions/BUILD.md`。XML 有效；`dotnet msbuild` 实际求值 LangVersion=latest、Nullable=enable、ImplicitUsings=enable、TreatWarningsAsErrors=true、Deterministic=true、RestorePackagesWithLockFile=true；`CI=true` 时 RestoreLockedMode/ContinuousIntegrationBuild=true；中央 PackageVersion 为 WPF-UI 4.3.0、Prism.DryIoc 8.1.97、MediatR 12.4.1、Polly.Core 8.9.1；空解决方案 build 0 错误、1 个“找不到可还原项目”的预期警告；无项目被创建。 | 通过；下一步 M0-03b |

@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Label="Verified application packages">
+    <PackageVersion Include="WPF-UI" Version="4.3.0" />
+    <PackageVersion Include="Prism.DryIoc" Version="8.1.97" />
+    <PackageVersion Include="MediatR" Version="12.4.1" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
+  </ItemGroup>
+</Project>
