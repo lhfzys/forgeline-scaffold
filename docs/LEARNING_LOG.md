@@ -847,3 +847,57 @@ Grid
 - 没有 `Microsoft.Extensions.Logging` 集成、没有第二容器、没有业务/PLC 日志；没有把日志暴露给 UI 库。
 
 **下一步 M0-06d**：实现用户偏好 v1 存储（原子保存、损坏/未知版本备份、失败回退），Host 在首屏前应用主题与窗口偏好并保存；真实 CUA 验证重启保持。详见 [M0 手册](iterations/M0.md)。
+
+### M0-06d — 用户偏好 v1、原子保存与首屏主题/窗口应用
+
+**这一步回答：窗口主题、普通 bounds 和最大化状态怎样安全地保存下来，并在下一次首屏前恢复，同时坏文件/未知版本/写入失败不会把应用弄坏？**
+
+#### 做了什么
+
+- Infrastructure 新增 `Preferences/`：
+  - `ThemePreference`（Dark/Light）、`WindowStatePreference`（Normal/Maximized）、`UserPreferences` / `WindowPreferences`（默认 1280×800、Dark、Normal、Left/Top 可空）；可序列化 DTO 的 `[JsonIgnore(WhenWritingNull)]` 保证无位置时不写 left/top。
+  - `UserPreferencesStore`：`Load()` 返回 `Loaded`/`Missing`/`Invalid`/`UnsupportedVersion`/`Unreadable` + 默认值 + 字段级 `ConfigurationError`；`Save()` 原子写入。严格拒绝未知/重复字段、大小写错误、错误版本/类型/范围、left/top 不成对、BOM、注释/尾随逗号/损坏 JSON。
+  - 原子保存：同目录 `preferences.<guid>.tmp`；`FileStream(FileOptions.WriteThrough)` 写完整 JSON，`Flush(flushToDisk:true)`；存在用 `File.Replace(...ignoreMetadataErrors:true)`，不存在用 `File.Move(...)`；失败清理 temp 并保留旧目标。
+  - 无效 v1 的恢复：加载失败但属于 v1 可恢复内容，首次保存前 `File.Copy` 原文件到 `preferences.invalid-<UTC yyyyMMddTHHmmssfffZ>.json`；备份失败不覆盖；成功后写新文件并返回 `BackupPath`，后续保存不再重复备份。
+  - `UnsupportedVersion`/`Unreadable` 本会话只读保护：用默认偏好启动，保存返回失败且不覆盖原文件；`Invalid` 才允许备份后重写。
+  - `WindowPlacementResolver`：纯计算主工作区内的放置；最小可见面积 160×96 DIP；越界回退默认 bounds 居中；部分越界夹回工作区；尺寸大于工作区裁剪；无位置用保存尺寸居中；最大化为普通 bounds + Maximized。
+- `AppPaths` 新增 `TryGetPreferencesPath()`（`%LOCALAPPDATA%\ForgeLine\preferences.json`）。
+- Host 新增 [UserPreferencesCoordinator.cs](../platform/hosts/ForgeLine.Desktop/Services/UserPreferencesCoordinator.cs)：持有当前偏好，`UpdateTheme`/`UpdateWindow` 触发保存并写 `PreferencesSaved`、`PreferencesRecoveredFromInvalid` 或 `PreferencesSaveFailed`；保存失败只记日志，不抛未处理异常、不假装持久化成功。
+- [App.xaml.cs](../platform/hosts/ForgeLine.Desktop/App.xaml.cs) 构造期加载偏好并记录 `PreferencesLoaded` / `PreferencesMissingUsingDefaults` / `PreferencesLoadError`（字段级，不记录坐标/全文）；`CreateShell()` 在解析 `MainWindow` 之前把 `ThemePreference` 映射成自己的 `ThemeMode` 并调用 `ThemeService.Apply`。注册 `UserPreferencesCoordinator` 供 VM/窗口注入。
+- [MainWindow.xaml.cs](../platform/hosts/ForgeLine.Desktop/Views/MainWindow.xaml.cs) 构造期计算并设置 `Left/Top/Width/Height`（`WindowStartupLocation=Manual`），必要时设置 `WindowState=Maximized`；`Closing` 时用当前普通 bounds 或 `RestoreBounds` 加状态调用 `UpdateWindow`。
+- [MainWindowViewModel.cs](../platform/hosts/ForgeLine.Desktop/ViewModels/MainWindowViewModel.cs) 主题切换成功后调用 coordinator 保存对应 `ThemePreference`。
+- 新增测试 `UserPreferencesStoreTests` 与 `WindowPlacementResolverTests`（共 21 项）。
+- 一个编译名称遮蔽：`App` 继承 WPF `Application`，文件里裸写 `ThemeMode` 被解析成新 WPF 的 `Application.ThemeMode` 实验属性（WPF0001/CS0176）。使用别名 `ForgeLineThemeMode = ForgeLine.UI.Theming.ThemeMode` 指向项目自己的枚举，未使用/关闭 WPF 实验 API。
+
+#### 实测结果
+
+| 验证 | 实际结果 |
+|---|---|
+| 自动测试 | Infrastructure 72/72（原 51 + 偏好/窗口放置 21），UI 15/15；Debug/Release 均通过，合计 **87 项** |
+| 构建/还原 | Debug/Release 全解决方案 0 警告 0 错误；`CI=true dotnet restore ForgeLine.slnx --locked-mode` 通过；无本地 bin/obj |
+| 真实启动 1（无偏好） | 窗口 `(320,116,1280,800)`，Dark，Overview；日志 `PreferencesMissingUsingDefaults Dark Normal`；切换 Light 后日志 `PreferencesSaved Light Normal`，文件立即保存 `theme: Light`；最大化后关闭，文件保留普通 bounds `(320,116,1280,800)` 且 `state: Maximized` |
+| 真实启动 2（重启） | 窗口 bounds `(0,0,1920,1040)`（最大化），`Current theme: Light`，Overview 正常；说明主题在窗口创建前应用、窗口最大化状态恢复；切回 Dark、通过最大化按钮还原到 `(320,116,1280,800)`、关闭；文件写 `Dark/Normal/320,116,1280,800` |
+| 真实启动 3（再重启） | Dark、`(320,116,1280,800)`、Overview 正常；关闭后无残留进程 |
+| 真实损坏偏好恢复 | 临时把该用户 `preferences.json` 改为 `theme: Blue`、`window.width: 500` 后启动：仍以默认 Dark/1280×800 打开；日志两条 `PreferencesLoadError`（`InvalidValue` at `$.theme` 和 `$.window.width`）；点击 Light 后日志 `PreferencesSaved`、`PreferencesRecoveredFromInvalid`，生成 `preferences.invalid-20261222T093301192Z.json`（原损坏内容）且新 `preferences.json` 有效。测试后恢复测试前的有效偏好并删除测试 invalid 备份 |
+| 单元测试重点 | 缺失文件不建文件、合法 v1 往返、省略 left/top、无效字段路径、重复/未知字段、BOM/损坏 JSON、未知版本不覆盖且不备份、不可读不覆盖、无效 v1 首次保存备份且只备份一次、目标被 `FileShare.Read` 锁住时保留旧字节并清理 temp、非法 bounds 拒写、窗口居中/裁剪/越界/最大化/非主显示器回退 |
+| 未验证 | WPF Dispatcher 异常弹窗/退出（仍仅接线编译）、跟随系统、多显示器混合 DPI 的窗口保留、最小化关闭保留此前最大化状态、保存失败 UI 提示、真实鼠标拖动/点击（沿用前步未验证） |
+
+#### 要理解的概念
+
+1. **偏好存储与 UI 类型分开**：Infrastructure 只认识 `ThemePreference` / `WindowPreferences` 与 JSON/路径；`ThemeMode`、`Window`、`SystemParameters.WorkArea` 由 Host 映射。这样 UI 可以换、存储可以单测，不会把 WPF 类型泄漏进基础设施。
+2. **原子替换保护旧数据**：先写同目录完整临时快照并刷盘，再 `File.Replace`；`File.Share` 锁定目标时测试证实旧文件字节不变、临时文件被清理。保存失败会写结构化日志，内存中的 UI 仍可使用——不能把失败包装成成功。
+3. **恢复也有边界**：只有可识别的 v1 坏内容才在保存前备份并重写；未知 schemaVersion/不可读文件在当前会话保持只读，避免降级覆盖。备份是证据，不删除原损坏文件。
+4. **首屏顺序影响体验**：主题在 `CreateShell` 解析窗口前应用，窗口位置在 `MainWindow` 构造函数里应用；这些发生在第一次渲染之前，重启实测 Light + Maximized 无需用户再次操作。窗口位置/DPI 是系统相关逻辑，因此只放在 Host + 纯计算 Resolver，不放进 Infrastructure 的 JSON store。
+5. **保守的 M0 窗口策略**：只用主显示器 `SystemParameters.WorkArea` 验证；非主显示器保存坐标按越界回退，宁可绕回可见主屏也不恢复出看不见的窗口；最小化关闭保存 Normal 是明确的未完善边界，不宣称完全覆盖。
+6. **默认值 + 严格校验**：偏好里的错误和基本配置一样整份回退默认，错误定位 JSON 路径；「Read Only」未知版本不覆盖，用户数据优先于方便。
+
+#### 本步没有验证/未包含什么
+
+- 没有跟随系统主题、主题切换动画；没有保存失败或日志目录不可用的界面提示/重试；Dispatcher 异常路径未实际注入。
+- 没有多显示器混合 DPI 的完整 bounds 保留；不在主显示器工作区的保存位置会回退主工作区（已实现且测试了该行为）。
+- 没有在普通拖动/缩放时实时保存，只在关闭时抓取；最小化关闭不保留此前最大化状态。
+- 没有多进程同时写同一偏好的冲突合并、单实例互斥；不是加密偏好存储（仅主题/窗口信息）。
+- 没有把用户偏好文件/日志提交仓库；真实测试后的 `%LOCALAPPDATA%\ForgeLine\preferences.json` 已恢复为 Dark/Normal/1280×800 的有效状态。
+- 没有做新的 WPF 主题/导航视觉回归；本步主题切换和 Overview 正常，仅通过 CUA 观察。
+
+**下一步 M0-07a**：定义 T0/T1/T2 和分段启动计时语义，加入轻量单调计时标记，写一次结构化启动汇总（无 PLC 时也成立），不先写未经测量的预算数字；随后 M0-07b 做 Release ≥10 次采样、p50/p95 与预算 ADR。详见 [M0 手册](iterations/M0.md)。

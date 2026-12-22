@@ -1,4 +1,6 @@
+using ForgeLine.Desktop.Services;
 using ForgeLine.Desktop.Navigation;
+using ForgeLine.Infrastructure.Preferences;
 using ForgeLine.UI.Theming;
 using Prism.Commands;
 using Prism.Mvvm;
@@ -10,13 +12,18 @@ public sealed class MainWindowViewModel : BindableBase
 {
     private readonly ThemeService _themeService;
     private readonly IRegionManager _regionManager;
+    private readonly UserPreferencesCoordinator _preferences;
     private string? _currentRoute;
     private bool _isContentPlaceholderVisible = true;
 
-    public MainWindowViewModel(ThemeService themeService, IRegionManager regionManager)
+    public MainWindowViewModel(
+        ThemeService themeService,
+        IRegionManager regionManager,
+        UserPreferencesCoordinator preferences)
     {
         _themeService = themeService;
         _regionManager = regionManager;
+        _preferences = preferences;
         ToggleThemeCommand = new DelegateCommand(ToggleTheme);
         NavigateCommand = new DelegateCommand<string>(Navigate);
     }
@@ -97,6 +104,9 @@ public sealed class MainWindowViewModel : BindableBase
             : ThemeMode.Dark;
 
         _themeService.Apply(nextTheme);
+        _preferences.UpdateTheme(nextTheme == ThemeMode.Dark
+            ? ThemePreference.Dark
+            : ThemePreference.Light);
         RaisePropertyChanged(nameof(CurrentThemeText));
         RaisePropertyChanged(nameof(ThemeToggleText));
     }

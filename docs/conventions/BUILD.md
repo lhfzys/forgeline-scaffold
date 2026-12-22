@@ -94,4 +94,4 @@ dotnet test ForgeLine.slnx -c Debug
 dotnet test ForgeLine.slnx -c Release
 ```
 
-M0-06c 后 Debug/Release 测试合计 66 项通过：`ForgeLine.UI.Tests` 15 项（色板键/对比度）、`ForgeLine.Infrastructure.Tests` 51 项（基础配置校验 + 日志/异常边界）。CI 在 M0-08 接入。
+M0-06d 后 Debug/Release 测试合计 87 项通过：`ForgeLine.UI.Tests` 15 项（色板键/对比度）、`ForgeLine.Infrastructure.Tests` 72 项（基础配置校验 + 日志/异常边界 + 用户偏好/窗口放置）。CI 在 M0-08 接入。

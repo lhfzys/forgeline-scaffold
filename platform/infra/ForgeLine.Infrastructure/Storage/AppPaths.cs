@@ -4,6 +4,7 @@ public static class AppPaths
 {
     public const string ProductDirectoryName = "ForgeLine";
     public const string LogFileName = "forgeline-.log";
+    public const string PreferencesFileName = "preferences.json";
 
     public static string GetBaseConfigurationPath(string applicationBaseDirectory)
     {
@@ -23,6 +24,12 @@ public static class AppPaths
     {
         var userDataDirectory = TryGetUserDataDirectory();
         return userDataDirectory is null ? null : Path.Combine(userDataDirectory, "Logs");
+    }
+
+    public static string? TryGetPreferencesPath()
+    {
+        var userDataDirectory = TryGetUserDataDirectory();
+        return userDataDirectory is null ? null : Path.Combine(userDataDirectory, PreferencesFileName);
     }
 
     public static string GetLogFilePath(string logDirectory)

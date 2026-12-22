@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-06c 已完成；下一步 M0-06d 实现用户偏好 v1 的原子存储，并在 Host 首屏前应用/保存主题与窗口偏好**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；`ForgeLine.Infrastructure` 已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志与全局异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)），Host 启动时已实际写日志。尚未实现用户偏好/窗口主题偏好持久化与首屏应用；Desktop 已有主题/可导航 Shell（WPF-UI `FluentWindow` + `TitleBar`、两个占位页经 Prism 切换）；尚无业务或 PLC 连接。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell/导航约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
+> 当前状态：**M0-06 已完成；下一步 M0-07a 定义 T0/T1/T2，加入轻量单调启动计时并写单次结构化启动汇总**。配置/偏好/日志边界见 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)；已实现只读基础配置 v1（[CONFIG.md](docs/conventions/CONFIG.md)）、Serilog 文件日志/异常边界（[LOGGING.md](docs/conventions/LOGGING.md) / [ERROR_HANDLING.md](docs/conventions/ERROR_HANDLING.md)）、用户偏好 v1 原子保存/损坏备份与 Host 首屏主题/窗口应用（[PREFERENCES.md](docs/conventions/PREFERENCES.md)）。Desktop 有可导航的两页主题 Shell；尚无业务或 PLC 连接，未实现跟随系统/保存失败 UI 提示。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，Shell 约定见 [SHELL.md](docs/conventions/SHELL.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务。
 
 ## 1. 项目目标与边界
 
@@ -67,10 +67,10 @@ templates/                              模块模板；M2 验证后再固化
 - 协议地址和 S7 类型只存在于点表配置与西门子适配器；UI 和应用服务只使用逻辑点名。
 - 驱动库只能出现在 Siemens 适配器项目中，必须能替换；先做基本类型的真实验证，不静默转换不支持的类型。
 - UI 只通过 `ForgeLine.Brush.*` 语义主题资源取色，不在页面硬编码颜色；背景/文字等前景优先显式使用 `DynamicResource` 主题刷子（M0-02b 实测 `ui:TextBlock` 的 Secondary/Tertiary 快捷外观在切换后未刷新，不能只依赖它）；状态同时用文字/图标表达，不只靠颜色。色板键/值/对比度规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，改 token 必须同时改深/浅字典与测试。
-- 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。主题偏好持久化/跟随系统尚未实现，属于 M0-06/后续。
+- 运行时主题切换只走 `ForgeLine.UI.Theming.ThemeService.Apply`（在 UI 线程）：它把 WPF-UI 基础主题和 `Palette.Dark/Light.xaml` 成对更新，并同步 `CurrentTheme`。不要在其它模块直接调用 `ApplicationThemeManager.Apply` 或单独替换 Palette；`App.xaml` 默认合并 WPF-UI Dark 字典 + `Palette.Dark`。M0-06d 起保存主题偏好并在 `CreateShell` 前应用；跟随系统尚未实现。
 - Shell 的 WPF-UI `FluentWindow` 必须保留 `ExtendsContentIntoTitleBar="True"` 与带 `ShowMinimize/ShowMaximize/ShowClose` 的 `ui:TitleBar`（M0-05a 已验证）；没有它就没有窗口按钮和可拖动的标题栏命中区。Prism 的 `ContentControlRegionAdapter` 要求 Region 宿主的 `Content` 初始为空：`ContentRegionHost` 保持空，静态占位放独立覆盖层（详见 [SHELL.md](docs/conventions/SHELL.md)）。
 - WPF-UI `NavigationViewItem` 只做菜单外观：**不设置 `TargetPageType`**（否则 WPF-UI 会调用自带 `NavigateInternal`），通过 `Command` 发起 Prism `RequestNavigate`；菜单 `IsActive` 只由 Prism 导航成功结果（`NavigationResult.Result == true`）回写，不能在点击时先行改变选中态。首次成功导航后隐藏 `ContentPlaceholder`；同一路由重复激活不重复导航。当前没有返回/前进 UI 或 WPF-UI 导航服务。
-- 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。只读基础配置 v1、Serilog 文件日志与全局异常边界已实现/测试；用户偏好/原子保存/首屏偏好接线仍未实现。
+- 配置、用户偏好与日志遵循 [ADR-0006](docs/adr/0006-settings-preferences-and-logging.md)：基础配置只读、用户偏好与日志分开放 `%LOCALAPPDATA%\ForgeLine\`；UI 库不读文件/不引用 Infrastructure/Serilog；JSON 严格校验、schemaVersion 变更、同目录临时文件 + 原子替换；日志/异常边界不能变成全局吞异常。M0-06 已实现基础配置 v1、Serilog 日志/异常边界、偏好原子保存/损坏备份与首屏主题/窗口应用；保存失败 UI 提示、跟随系统、多显示器混合 DPI 仍未实现。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -101,11 +101,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-06c：66/66 通过，其中 UI 15、Infrastructure 51；Release 同样通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c/06c 已验证能打开标题 ForgeLine 的窗口、写启动日志并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-06d：87/87 通过，其中 UI 15、Infrastructure 72；Release 同样通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-06d 已验证标题 ForgeLine、写日志、保存偏好并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-06d：用户偏好 v1 存储（主题/普通窗口 bounds、原子保存、损坏/未知版本备份与失败回退）并在 Host 首屏前应用/保存主题与窗口偏好**；真实 CUA 验证重启保持；不提前宣称 Dispatcher 异常弹窗路径已实测。
+- 下一步是开发计划中的 **M0-07a：定义 T0/T1/T2 与分段启动计时语义，加入轻量单调计时标记并在一次结构化日志中记录启动各段/首屏可见/后台就绪（无 PLC 时也成立）**；不提前写未经测量的预算数字；随后 M0-07b 在 Release 条件测 ≥10 次、汇总 p50/p95 并校准预算 ADR。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

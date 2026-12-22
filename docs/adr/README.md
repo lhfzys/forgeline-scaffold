@@ -9,4 +9,4 @@
 | [0003](0003-prism-8-baseline.md) | Prism 8.1.97（MIT）路线 | Accepted，M0-02 验证门已关闭 |
 | [0004](0004-siemens-1512-scope.md) | 首个 PLC 目标与现场前提 | Accepted |
 | [0005](0005-verified-stack-baseline.md) | M0-02 验证后的正式技术栈与组合规则 | Accepted |
-| [0006](0006-settings-preferences-and-logging.md) | 基础配置、用户偏好与日志边界（JSON、原子保存、Serilog、全局异常） | Accepted；基础配置/日志/异常已实现（M0-06b/06c），偏好与首屏接线待 M0-06d |
+| [0006](0006-settings-preferences-and-logging.md) | 基础配置、用户偏好与日志边界（JSON、原子保存、Serilog、全局异常） | Accepted；M0-06b/06c/06d 均已实现并验证（仅保存失败 UI、多显示器等边界未验证） |

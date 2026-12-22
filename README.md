@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-06c 已完成。** `ForgeLine.Infrastructure` 已实现[只读基础配置 v1](docs/conventions/CONFIG.md)、[Serilog 文件日志](docs/conventions/LOGGING.md)与[全局异常边界](docs/conventions/ERROR_HANDLING.md)；Host 启动时读取配置、创建日志、安装异常边界，并已实际写出 JSON 行启动/退出日志（含 `UtcTimestamp`）。当前 66 项测试通过。尚未实现用户偏好/窗口主题持久化与首屏应用（下一步 M0-06d）；Dispatcher 崩溃弹窗路径已接线但未真实异常注入。Desktop 有可导航的主题 Shell 与两个占位页；尚无业务或 PLC 连接。
+**M0-06 已完成。** `ForgeLine.Infrastructure` 已实现[只读基础配置 v1](docs/conventions/CONFIG.md)、[Serilog 文件日志](docs/conventions/LOGGING.md)、[全局异常边界](docs/conventions/ERROR_HANDLING.md)与[用户偏好 v1](docs/conventions/PREFERENCES.md)；Host 会在首屏前应用保存的主题和窗口位置，主题切换/关闭窗口保存偏好，损坏 v1 偏好会备份后恢复。当前 87 项测试通过。仍未有业务或 PLC 连接；跟随系统、保存失败 UI 提示、多显示器混合 DPI 未实现，Dispatcher 崩溃弹窗路径已接线但未真实异常注入。下一步 M0-07a 启动计时。
 
 ## 先读哪些文档
 
@@ -21,6 +21,7 @@
 9. [文件日志约定](docs/conventions/LOGGING.md)：Serilog 文件日志、JSON 行、配置级别与降级。
 10. [全局异常边界](docs/conventions/ERROR_HANDLING.md)：Dispatcher / AppDomain / 未观察任务异常处理与已验证范围。
 11. [配置、用户偏好与日志边界 ADR](docs/adr/0006-settings-preferences-and-logging.md)：JSON v1、原子保存、Serilog 边界与全局异常。
+12. [用户偏好与首屏应用](docs/conventions/PREFERENCES.md)：v1 偏好 schema、原子保存/损坏恢复、窗口位置与主题首屏应用。
 
 ## 公司电脑 / 家里电脑切换
 
@@ -69,4 +70,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 66 项：UI 15 + Infrastructure 51；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。日志在每用户 `%LOCALAPPDATA%\ForgeLine\Logs`；偏好接入与 CI 后续继续补齐。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI`、`ForgeLine.Desktop`、`ForgeLine.Infrastructure`、`ForgeLine.UI.Tests`、`ForgeLine.Infrastructure.Tests` 分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令：`dotnet test ForgeLine.slnx -c Debug`（当前 87 项：UI 15 + Infrastructure 72；导航/窗口仍由人工 CUA 运行验证，自动化窗口测试尚未建立）。日志在每用户 `%LOCALAPPDATA%\ForgeLine\Logs`，偏好文件在 `%LOCALAPPDATA%\ForgeLine\preferences.json`；CI 后续继续补齐。

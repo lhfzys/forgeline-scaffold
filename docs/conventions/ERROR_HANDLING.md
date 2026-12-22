@@ -29,7 +29,7 @@
   - 重复 Dispose 不抛。
 - 日志下降/降级测试（见 [LOGGING.md](LOGGING.md)）覆盖日志目录失败仍可写 fallback、重复释放。
 - 真实 Desktop 启动/关闭与坏基础配置仍打开 Shell 的证据见 [LOGGING.md](LOGGING.md) 第 5 节（不代表 Dispatcher 异常处理路径被注入测试）。
-- 完整测试：Infrastructure 51 + UI 15 = 66 项 Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。
+- 完整测试：M0-06d 后 Infrastructure 72 + UI 15 = 87 项 Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。
 
 ## 4. 尚未验证/未包含
 

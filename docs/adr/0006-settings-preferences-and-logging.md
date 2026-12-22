@@ -168,3 +168,11 @@ T0 进程启动
 - 新增 `GlobalExceptionBoundary`：`AppDomain.UnhandledException` → Fatal（带 `IsTerminating`，终止时调用 flush 回调）、`TaskScheduler.UnobservedTaskException` → Error（带 `ExceptionCount`）并 `SetObserved()`；自身异常只写 Trace。
 - Host 接线：`App` 构造函数最前读基础配置、创建日志与异常边界、订阅 `DispatcherUnhandledException`；`OnExit` 写 `ApplicationExiting` 并释放/取消订阅。`config/forgeline.json` 模板复制到输出目录。Dispatcher 处理路径：Fatal、一次简短中文弹窗、`Shutdown(1)`；**未进行真实 UI 异常注入，仍是未实测路径**。
 - 验证：Infrastructure 测试 51 项 + UI 15 项 = 66 项，Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。真实 Desktop 启动写出 ApplicationStarting/FileLoggingInitialized/ConfigurationLoaded/ApplicationExiting（含 `UtcTimestamp`）；临时坏输出配置仍打开 Shell 并在日志记录字段级 `ConfigurationValidationError`。保存偏好、窗口/主题首屏应用仍未实现（M0-06d）。
+
+### M0-06d — 用户偏好、原子保存与首屏应用已实现（2026-12-22）
+
+- 新增 `UserPreferencesStore`（`Preferences/`，Infrastructure）：v1 偏好加载状态 `Loaded`/`Missing`/`Invalid`/`UnsupportedVersion`/`Unreadable`、严格字段校验与字段级 `ConfigurationError`；`Save` 用同目录临时文件 + WriteThrough/Flush + `File.Replace`/`File.Move` 原子替换，失败保留旧目标并清理临时文件；损坏 v1 首次保存前备份为 `preferences.invalid-<UTC>.json`；未知 schemaVersion/不可读不覆盖；不可读/未知版本保存返回失败；无外部并发合并。
+- 新增 `WindowPlacementResolver`：基于主工作区（`SystemParameters.WorkArea`）居中保存的尺寸、最小可见面积 160×96、越界回退默认 bounds、裁剪超大尺寸、部分越界夹回工作区、保存普通 bounds + `Maximized` 状态。M0 仅验证主显示器；非主显示器保存位置会按越界回退，混合 DPI 未验证；最小化关闭按 Normal 保存。
+- Host 接线：App 构造期加载偏好（错误写 `PreferencesLoadError` 结构化字段，不写坐标/全文）；`CreateShell()` 解析窗口前把 `ThemePreference` 映射到 `ThemeMode` 并应用；`MainWindow` 构造期应用普通 bounds/最大化，`OnClosing` 用普通/`RestoreBounds` 保存；`UserPreferencesCoordinator` 在主题切换/关闭时保存并记录 `PreferencesSaved`/`PreferencesSaveFailed`。保存失败/偏好不可用目前只记日志，无界面提示。
+- 验证：Infrastructure 72 项 + UI 15 项 = **87 项** Debug/Release 全通过；构建 0 警告 0 错误；`CI=true --locked-mode` 通过。真实 CUA 三次启动：无偏好→Dark 1280×800；切 Light、最大化关闭→文件保存 Light+普通 bounds+Maximized；重启 Light 最大化；切回 Dark、还原关闭→重启 Dark 1280×800；损坏 theme/width 的偏好启动后回退默认并记录字段错误，切 Light 后产生 invalid 备份并写有效新文件（测试后恢复原偏好、清理测试备份）。详见 [PREFERENCES.md](../conventions/PREFERENCES.md)。
+- 全部 M0-06 已实现；未验证/未包含：跟随系统、多显示器混合 DPI、最小化关闭保留此前最大化状态、保存失败 UI 提示、跨进程并发合并。

@@ -2,14 +2,17 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using ForgeLine.Desktop.Navigation;
+using ForgeLine.Desktop.Services;
 using ForgeLine.Desktop.ViewModels;
 using ForgeLine.Desktop.Views;
 using ForgeLine.Infrastructure.Configuration;
 using ForgeLine.Infrastructure.Logging;
+using ForgeLine.Infrastructure.Preferences;
 using ForgeLine.Infrastructure.Storage;
 using ForgeLine.UI.Theming;
 using Prism.DryIoc;
 using Prism.Ioc;
+using ForgeLineThemeMode = ForgeLine.UI.Theming.ThemeMode;
 
 namespace ForgeLine.Desktop;
 
@@ -17,6 +20,9 @@ public partial class App : PrismApplication
 {
     private readonly AppLogging _logging;
     private readonly GlobalExceptionBoundary _exceptionBoundary;
+    private readonly UserPreferencesStore? _preferencesStore;
+    private readonly UserPreferencesCoordinator _preferences;
+    private ThemeService? _themeService;
     private bool _isHandlingDispatcherException;
 
     public App()
@@ -31,16 +37,39 @@ public partial class App : PrismApplication
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         LogStartupConfiguration(configurationPath, configuration);
+
+        var preferencesPath = AppPaths.TryGetPreferencesPath();
+        if (preferencesPath is null)
+        {
+            _preferencesStore = null;
+            _preferences = new UserPreferencesCoordinator(null, UserPreferences.Default, _logging.Logger);
+            _logging.Logger.Warning(
+                "PreferencesUnavailableUsingDefaults {Reason}",
+                "The per-user data directory is unavailable.");
+        }
+        else
+        {
+            _preferencesStore = new UserPreferencesStore(preferencesPath);
+            var preferencesLoad = _preferencesStore.Load();
+            _preferences = new UserPreferencesCoordinator(
+                _preferencesStore,
+                preferencesLoad.Value,
+                _logging.Logger);
+            LogPreferences(preferencesLoad);
+        }
     }
 
     protected override Window CreateShell()
     {
+        ApplyStoredTheme();
         return Container.Resolve<MainWindow>();
     }
 
     protected override void RegisterTypes(IContainerRegistry containerRegistry)
     {
-        containerRegistry.RegisterInstance(new ThemeService(Resources));
+        _themeService = new ThemeService(Resources);
+        containerRegistry.RegisterInstance(_themeService);
+        containerRegistry.RegisterInstance(_preferences);
         containerRegistry.RegisterSingleton<MainWindowViewModel>();
         containerRegistry.RegisterSingleton<MainWindow>();
         containerRegistry.RegisterForNavigation<OverviewView>(NavigationRoutes.Overview);
@@ -62,6 +91,28 @@ public partial class App : PrismApplication
         _exceptionBoundary.Dispose();
         _logging.Dispose();
         base.OnExit(e);
+    }
+
+    private void ApplyStoredTheme()
+    {
+        var themeService = _themeService
+            ?? throw new InvalidOperationException("ThemeService must be registered before creating the shell.");
+        var desiredTheme = _preferences.Current.Theme == ThemePreference.Light
+            ? ForgeLineThemeMode.Light
+            : ForgeLineThemeMode.Dark;
+
+        if (themeService.CurrentTheme == desiredTheme)
+            return;
+
+        try
+        {
+            themeService.Apply(desiredTheme);
+            _logging.Logger.Information("ThemePreferenceApplied {Theme}", desiredTheme);
+        }
+        catch (Exception exception)
+        {
+            _logging.Logger.Warning(exception, "ThemePreferenceApplyFailed {Theme}", desiredTheme);
+        }
     }
 
     private void LogStartupConfiguration(
@@ -103,6 +154,40 @@ public partial class App : PrismApplication
             logger.Warning(
                 "ConfigurationValidationError {ConfigurationStatus} {ErrorCode} {JsonPath} {ConfigurationPath} {Detail}",
                 configuration.Status,
+                error.Code,
+                error.JsonPath,
+                error.FilePath,
+                error.Message);
+        }
+    }
+
+    private void LogPreferences(UserPreferencesLoadResult preferencesLoad)
+    {
+        var logger = _logging.Logger;
+
+        if (preferencesLoad.Status == PreferencesLoadStatus.Loaded)
+        {
+            logger.Information(
+                "PreferencesLoaded {Theme} {WindowState}",
+                preferencesLoad.Value.Theme,
+                preferencesLoad.Value.Window.State);
+            return;
+        }
+
+        if (preferencesLoad.Status == PreferencesLoadStatus.Missing)
+        {
+            logger.Information(
+                "PreferencesMissingUsingDefaults {Theme} {WindowState}",
+                preferencesLoad.Value.Theme,
+                preferencesLoad.Value.Window.State);
+            return;
+        }
+
+        foreach (var error in preferencesLoad.Errors)
+        {
+            logger.Warning(
+                "PreferencesLoadError {LoadStatus} {ErrorCode} {JsonPath} {PreferencesPath} {Detail}",
+                preferencesLoad.Status,
                 error.Code,
                 error.JsonPath,
                 error.FilePath,
