@@ -3,6 +3,9 @@
   <Folder Name="/platform/hosts/">
     <Project Path="platform/hosts/ForgeLine.Desktop/ForgeLine.Desktop.csproj" />
   </Folder>
+  <Folder Name="/platform/tests/">
+    <Project Path="platform/tests/ForgeLine.UI.Tests/ForgeLine.UI.Tests.csproj" />
+  </Folder>
   <Folder Name="/platform/ui/">
     <Project Path="platform/ui/ForgeLine.UI/ForgeLine.UI.csproj" />
   </Folder>

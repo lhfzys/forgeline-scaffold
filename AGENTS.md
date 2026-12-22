@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-03 已完成；下一步 M0-04a 在 `ForgeLine.UI` 定义语义主题 token 与深/浅资源字典**。仓库、正式构建/中央包管理/统一产物输出、独立 `ForgeLine.UI` 与可启动的 `ForgeLine.Desktop` 骨架已建立；尚无业务功能、最终主题或导航 Shell。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，项目依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-04a 已完成；下一步 M0-04b 组合 WPF-UI 基础主题与 ForgeLine 深浅色板并提供运行时切换**。`ForgeLine.UI` 已有 30 个语义 brush 的深/浅色板与 15 项自动检查，`ForgeLine.UI.Tests` 已建立；Desktop 仍是默认 WPF 外观，尚未接入主题或 Shell。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，主题规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -65,7 +65,7 @@ templates/                              模块模板；M2 验证后再固化
 - 写操作绝不自动重试；写超时表示结果未知，必须待确认/读回，不能重放。批量写同样如此。
 - 协议地址和 S7 类型只存在于点表配置与西门子适配器；UI 和应用服务只使用逻辑点名。
 - 驱动库只能出现在 Siemens 适配器项目中，必须能替换；先做基本类型的真实验证，不静默转换不支持的类型。
-- UI 只通过语义主题资源取色，不在页面硬编码颜色；背景/文字等前景优先显式使用 `DynamicResource` 主题刷子（M0-02b 实测 `ui:TextBlock` 的 Secondary/Tertiary 快捷外观在切换后未刷新，不能只依赖它）；状态同时用文字/图标表达，不只靠颜色。
+- UI 只通过 `ForgeLine.Brush.*` 语义主题资源取色，不在页面硬编码颜色；背景/文字等前景优先显式使用 `DynamicResource` 主题刷子（M0-02b 实测 `ui:TextBlock` 的 Secondary/Tertiary 快捷外观在切换后未刷新，不能只依赖它）；状态同时用文字/图标表达，不只靠颜色。色板键/值/对比度规则见 [UI_THEME.md](docs/conventions/UI_THEME.md)，改 token 必须同时改深/浅字典与测试。
 - WPF-UI 提供外观控件，Prism 提供模块/Region/导航。不要同时启用 WPF-UI 的页面导航服务，避免两套路由和返回栈。
 
 ## 5. 版本与许可基线
@@ -95,11 +95,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c 已验证能打开标题 ForgeLine 的窗口并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`；测试命令在测试项目建立后补入。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`、`dotnet test ForgeLine.slnx -c Debug --no-build`（M0-04a：15/15 通过）；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c 已验证能打开标题 ForgeLine 的窗口并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-04a：在 `ForgeLine.UI` 定义深/浅语义主题 token 与两套资源字典**（同时建立资源键一致性检查；不在本步接入完整 Shell 或业务）；不要复制已删除的临时烟测代码，MediatR handler / Polly pipeline 等到第一个真实使用场景再注册。
+- 下一步是开发计划中的 **M0-04b：组合 WPF-UI 基础主题与 `Palette.Dark/Light.xaml`，建立最小主题切换服务/入口并在运行时验证深浅切换**；不在本步接入正式 Shell 或业务，不保存用户偏好（M0-06）。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

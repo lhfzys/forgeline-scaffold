@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Deep navy surfaces inspired by the factory dashboard reference. -->
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Canvas" Color="#031023" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Sidebar" Color="#061426" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Card" Color="#0B1A2D" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Inset" Color="#0A192C" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Hover" Color="#13263F" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Surface.Selected" Color="#173354" />
+
+    <SolidColorBrush x:Key="ForgeLine.Brush.Border.Subtle" Color="#14273D" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Border.Default" Color="#1E324A" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Border.Strong" Color="#2B4767" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Border.Focus" Color="#60A5FA" />
+
+    <SolidColorBrush x:Key="ForgeLine.Brush.Text.Primary" Color="#E6EDF7" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Text.Secondary" Color="#9FB1C8" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Text.Muted" Color="#7F93AD" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Text.Disabled" Color="#63768F" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Text.OnAccent" Color="#031023" />
+
+    <SolidColorBrush x:Key="ForgeLine.Brush.Accent.Primary" Color="#2385F4" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Accent.Hover" Color="#4A9BFA" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Accent.Pressed" Color="#1F7FE4" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Accent.Subtle" Color="#10365B" />
+
+    <SolidColorBrush x:Key="ForgeLine.Brush.Status.Success" Color="#78BC45" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Status.Warning" Color="#F8AA02" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Status.Danger" Color="#F05A5A" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Status.Info" Color="#60A5FA" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.Status.Neutral" Color="#9FB1C8" />
+
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.1" Color="#2385F4" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.2" Color="#78BC45" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.3" Color="#F8AA02" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.4" Color="#8B75E8" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.5" Color="#35C4D0" />
+    <SolidColorBrush x:Key="ForgeLine.Brush.DataSeries.6" Color="#F05A5A" />
+</ResourceDictionary>

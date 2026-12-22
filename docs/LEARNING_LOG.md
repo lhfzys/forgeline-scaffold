@@ -413,3 +413,72 @@
 - 没建立测试项目、配置/日志、异常边界、启动性能基线或发布包。
 
 **下一步 M0-04a**：在 `ForgeLine.UI` 定义深/浅语义主题 token 与两套资源字典，先保证颜色角色、资源键成对一致，并建立可重复检查；不在本步接入完整 Shell 或业务。详见 [M0 手册](iterations/M0.md)。
+
+### M0-04a — 深/浅语义色板、资源键检查与首个测试项目
+
+**这一步回答：不用在页面里硬编码颜色，怎样给深色工业风建立一套可读、可切换、能自动检查的语义颜色基础？**
+
+本次只做色板资源和自动检查；没有把主题接入 Desktop，没有写 WPF-UI 基础字典整合代码、控件样式或 Shell。
+
+#### 做了什么
+
+- 在 `ForgeLine.UI/Themes/` 新增两份资源字典：
+  - `Palette.Dark.xaml`：深海军蓝画布/侧栏/卡片、较亮文字与蓝/绿/琥珀/紫/红状态色，方向参考目标仪表盘截图；
+  - `Palette.Light.xaml`：同语义的浅色版本；不是把颜色简单反转，而是重新选色以满足白底可读性。
+- 两份字典各有 **30 个完全同名的语义 brush**，命名 `ForgeLine.Brush.<类别>.<角色>`：
+  - 6 个 Surface（Canvas/Sidebar/Card/Inset/Hover/Selected）
+  - 4 个 Border（Subtle/Default/Strong/Focus）
+  - 5 个 Text（Primary/Secondary/Muted/Disabled/OnAccent）
+  - 4 个 Accent（Primary/Hover/Pressed/Subtle）
+  - 5 个 Status（Success/Warning/Danger/Info/Neutral）
+  - 6 个 DataSeries（1～6，图表/指标分类色）
+- 初版色值按对比度脚本调过，例如：
+  - 深色 Primary 文字 `#E6EDF7`、Secondary `#9FB1C8`、Muted `#7F93AD`；
+  - 浅色 Primary `#102238`、Secondary `#415772`、Muted `#52657B`；
+  - 深色按钮的 OnAccent 是深色字 `#031023`（亮蓝 `#2385F4` 上对比 5.20:1），浅色 OnAccent 是白字（`#0B5FCC` 上 5.96:1）——所以 OnAccent 不能假设永远是白色；
+  - 默认深/浅背景分别是 Canvas `#031023` / `#F4F7FB`、Card `#0B1A2D` / `#FFFFFF`。
+- 新增规范 [UI_THEME.md](conventions/UI_THEME.md)：记录每个 token 的用途、深浅值、分辨率/语义规则与修改流程。
+- 在中央包管理加入测试包并新增首个测试项目 `platform/tests/ForgeLine.UI.Tests`：
+  - `Microsoft.NET.Test.Sdk 17.14.1`（MIT）
+  - `xunit 2.9.3`（Apache-2.0）
+  - `xunit.runner.visualstudio 3.1.4`（Apache-2.0）
+  - 仅引用 `ForgeLine.UI`；测试包不进入 UI/Desktop 的生产依赖。
+
+#### 检查与实测结果
+
+| 项 | 实际结果 |
+|---|---|
+| 资源编译 | MSBuild 的 `Page` 项包含两份 Palette XAML；`artifacts/obj/ForgeLine.UI/debug/Themes/` 实际生成 `Palette.Dark.baml`、`Palette.Light.baml`，并进入 `ForgeLine.UI.g.resources` |
+| 键集合 | 每主题 30 键；Dark 与 Light 键集合完全一致；30 个值均为 6 位不透明 `SolidColorBrush` |
+| 对比度 | Primary/Secondary 对全部 6 种 Surface ≥4.5:1；Muted 对 Canvas/Sidebar/Card/Inset ≥4.5:1；OnAccent 对 Accent.Primary/Hover/Pressed ≥4.5:1；Status/DataSeries 对 Canvas/Card ≥4.5:1；Focus ring 对 Canvas/Card ≥3:1 |
+| 测试 | Debug：15/15 通过；Release：15/15 通过（约 1 秒；测试框架 xUnit VSTest Adapter 3.1.4） |
+| 还原/锁文件 | `ForgeLine.UI.Tests/packages.lock.json` 生成（含测试包及传递依赖、WPF-UI 作为项目传递依赖）；`CI=true dotnet restore ForgeLine.slnx --locked-mode` 通过 |
+| 构建 | Debug 与 Release 均 0 警告 0 错误；产物位于 `artifacts/bin/ForgeLine.UI.Tests/<config>/`，没有项目内 bin/obj |
+| 尚未接入 | Desktop 仍为默认 WPF 外观；尚未加载 Palette，也未切换 WPF-UI 基础主题 |
+
+#### 测试过程中的一次技术弯路
+
+最初尝试在测试进程中使用真正的 WPF `ResourceDictionary` + `pack://application:,,,/ForgeLine.UI;component/...` 加载 BAML。测试宿主没有完整 WPF Application/消息循环，先后遇到“URI prefix is not recognized”和未注册 pack URI 解析的问题；即使手动触发 `PackUriHelper`，无头测试宿主仍不能可靠加载 pack WebRequest。为让资源键/对比度检查在 CI 无界面环境下稳定且快速，测试改为：
+
+- 把 UI 项目的 Palette XAML 作为 Content 复制到测试输出目录；
+- 用 `XDocument` 读取并验证 XML 语义（键、brush 类型、颜色格式、对比度）。
+
+WPF 编译是否接受这些资源由 `dotnet build`（BAML 产物）验证；真正的运行时字典加载与主题切换将在 M0-04b 接入宿主时验证，不能把这一步的 XML 检查冒充运行时验证。
+
+#### 本步要理解的概念
+
+1. **语义 token 比颜色名稳定**：页面写 `ForgeLine.Brush.Surface.Card`、`Text.Primary`，而不是 `#0B1A2D`。深/浅主题替换的是 token 的值；组件、ViewModel 和业务页面不关心具体色值。
+2. **资源字典成对才能切换**：每个语义键在 Dark/Light 都要存在；缺一个在切换时就会出现未解析资源/回退颜色。测试把 30 个键当作契约，新增或删除 token 必须同步两份字典与测试。
+3. **对比度要按前景/背景组合算**：同一种文字色在不同 Surface 上对比不同。WCAG 相对亮度经过 sRGB 线性化，正文目标 4.5:1；焦点环作为非文本 UI 目标 3:1。Disabled 文字和 Subtle 强调背景不作为正文色使用，因此不套同一门槛。
+4. **语义组要分开**：Status.* 表达状态、DataSeries.* 表达图表系列；即使当前色值相同也保持独立资源，未来一方调整不会破坏另一方。
+5. **主题文件 ≠ 主题可用**：现在只有 30 个 brush 和测试；WPF-UI 的 ThemesDictionary/ControlsDictionary、ApplicationThemeManager、Palette 字典替换和默认深色启动要在 M0-04b 组合并真实运行验证。
+6. **测试项目也要有边界**：`ForgeLine.UI.Tests` 是测试项目，只引用 UI 和测试包；不要把 xUnit 或测试辅助类带进 `ForgeLine.UI`/`ForgeLine.Desktop` 的生产依赖。测试包同样经中央版本表与锁文件固定。
+
+#### 本步没有验证什么
+
+- 没有在 Desktop 里实际加载 Palette.Dark/Light，也没有切换主题或加载 WPF-UI `ThemesDictionary`/`ControlsDictionary`；默认宿主窗口还是系统浅色。
+- 没有自定义控件模板、字体/间距体系、按钮/输入框状态样式或完整控件矩阵。
+- 没有用色板渲染实际页面与截图，也没有验证所有状态/图表的视觉可读性；对比度只是数值门槛。
+- 没有实现“跟随系统”、偏好持久化或运行时无闪烁切换；后续步骤再做。
+
+**下一步 M0-04b**：组合 WPF-UI 基础主题与 ForgeLine 深浅色板，建立最小运行时主题切换并接入 Desktop 验证（默认深色；不实现 Shell/导航或用户偏好持久化）。详见 [M0 手册](iterations/M0.md)。

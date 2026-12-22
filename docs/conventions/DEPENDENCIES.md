@@ -1,6 +1,6 @@
 # 项目依赖边界
 
-> 状态：M0-03c 后的当前实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
+> 状态：M0-04a 后的当前实际边界（2026-12-22）。目标规则以根 [AGENTS.md](../../AGENTS.md) 和 [ADR-0001](../adr/0001-repository-and-modularity.md) 为准；本文件记录已建立的依赖图与检查方式。
 
 ## 1. 当前项目图
 
@@ -14,10 +14,15 @@ ForgeLine.Desktop  (WPF WinExe，唯一组合根)
 ForgeLine.UI  (可独立复用的 WPF 类库)
   └─ PackageReference ── WPF-UI 4.3.0
      (没有 ProjectReference，不引用 Prism/MediatR/Polly/任何领域或实现项目)
+
+ForgeLine.UI.Tests  (xUnit 测试，net10.0-windows，无 UseWPF)
+  ├─ ProjectReference ── ForgeLine.UI
+  └─ PackageReference ── Microsoft.NET.Test.Sdk 17.14.1、xunit 2.9.3、xunit.runner.visualstudio 3.1.4
 ```
 
 - `ForgeLine.UI` 不直接引用 Prism、MediatR、Polly、Core、Contracts、驱动或模块，也不含业务/领域类型。
 - `ForgeLine.Desktop` 当前唯一的项目引用是 `ForgeLine.UI`；WPF-UI、Prism.Wpf/Core、DryIoc 等随项目/包引用传递，不在 Desktop 的 `.csproj` 重复声明。
+- `ForgeLine.UI.Tests` 只引用 `ForgeLine.UI`；测试包只存在测试输出，不进入 UI 库/宿主的依赖图。当前测试只读取复制到输出目录的色板 XAML，尚未使用 WPF 运行时加载资源字典。
 - Prism/MediatR/Polly 的正式接入由宿主负责；M0-03c 只建立了 Prism 组合根，MediatR 处理器与 Polly pipeline 尚无真实使用场景，因此还没有注册任何假处理器/假策略。第一次真实使用必须沿用 [ADR-0005](../adr/0005-verified-stack-baseline.md) 的单容器与显式注册规则。
 
 ## 2. 目标依赖方向
@@ -31,10 +36,11 @@ ForgeLine.UI  (可独立复用的 WPF 类库)
 | `ForgeLine.Infrastructure` | Contracts.Core、通用 .NET 库 | UI、驱动、模块 |
 | `ForgeLine.Modules.*` | Contracts.*、UI、Prism | 驱动实现、Infrastructure 实现、其它模块、宿主 |
 | `ForgeLine.Desktop` | UI、Infrastructure、Plc.Siemens、模块、Core/Contracts 的组装需要 | 不放业务规则；不把协议库泄漏到模块/UI |
+| `ForgeLine.UI.Tests` 等测试项目 | 对应被测项目、测试包（仅测试项目） | 不把测试包引入生产项目；不因为测试而新增生产依赖；不测试业务中不存在的假设 |
 
 边界原则：UI 负责外观与可复用控件；模块负责页面/功能组合；驱动负责协议；宿主负责唯一组合根。尚未创建的项目不要提前建空壳；新增引用必须能说明为什么属于该边界。
 
-## 3. 当前检查方式（M0-03c 实测）
+## 3. 当前检查方式（M0-03b/03c 实测，M0-04a 增加测试项目）
 
 在仓库根执行：
 
@@ -43,6 +49,8 @@ dotnet list platform\ui\ForgeLine.UI\ForgeLine.UI.csproj reference
 dotnet list platform\ui\ForgeLine.UI\ForgeLine.UI.csproj package --include-transitive
 dotnet list platform\hosts\ForgeLine.Desktop\ForgeLine.Desktop.csproj reference
 dotnet list platform\hosts\ForgeLine.Desktop\ForgeLine.Desktop.csproj package --include-transitive
+dotnet list platform\tests\ForgeLine.UI.Tests\ForgeLine.UI.Tests.csproj reference
+dotnet list platform\tests\ForgeLine.UI.Tests\ForgeLine.UI.Tests.csproj package --include-transitive
 ```
 
-M0-03b/03c 的结果：UI 无项目引用，仅 WPF-UI/WPF-UI.Abstractions；Desktop 仅引用 UI，顶层包只有 Prism.DryIoc/MediatR/Polly.Core。后续测试项目和 CI 接入时，将把这组规则变成自动边界检查（M0-08），本文件与 `AGENTS.md` 同步更新。
+M0-03b/03c 的结果：UI 无项目引用，仅 WPF-UI/WPF-UI.Abstractions；Desktop 仅引用 UI，顶层包只有 Prism.DryIoc/MediatR/Polly.Core。M0-04a 新增 `ForgeLine.UI.Tests`，仅引用 UI，并只有三个顶层测试包；生产项目依赖图不变。后续 CI 接入时，将把这组规则变成自动边界检查（M0-08），本文件与 `AGENTS.md` 同步更新。

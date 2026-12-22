@@ -1,6 +1,6 @@
 # 构建与包管理约定
 
-> 状态：M0-03a/03b/03c 已落盘并经 `ForgeLine.UI` 与 `ForgeLine.Desktop` 实际验证（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
+> 状态：M0-03a/03b/03c 与 M0-04a 的测试包已落盘并经实际构建/测试验证（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
 
 ## 1. 三个文件的职责
 
@@ -43,6 +43,14 @@
 | `MediatR` | 12.4.1 | Apache-2.0 | 进程内请求/命令/通知 |
 | `Polly.Core` | 8.9.1 | BSD-3-Clause | 显式 resilience pipeline |
 
+测试项目使用（仅测试，不进产品输出）：
+
+| 包 | 版本 | 许可 | 用途 |
+|---|---|---|---|
+| `Microsoft.NET.Test.Sdk` | 17.14.1 | MIT | 测试宿主 |
+| `xunit` | 2.9.3 | Apache-2.0 | 测试框架 |
+| `xunit.runner.visualstudio` | 3.1.4 | Apache-2.0 | VSTest 适配器 |
+
 MediatR 不升到改为 RPL/商业许可的新版本；Prism 保持 8.1.97，Prism 9 需新 ADR 与明确许可。其他包（测试、工具）真正引入时再加中央版本并注明用途/许可。
 
 ## 5. 新增、升级与临时验证
@@ -77,4 +85,11 @@ dotnet restore ForgeLine.slnx --locked-mode
 Remove-Item Env:CI
 ```
 
-测试命令在首个测试项目建立并实跑后再补入；不要假设脚本或测试项目已经存在。
+测试命令：
+
+```powershell
+dotnet test ForgeLine.slnx -c Debug
+dotnet test ForgeLine.slnx -c Release
+```
+
+M0-04a 的 `ForgeLine.UI.Tests` 在 Debug/Release 均 15/15 通过（约 1 秒）。目前只有 UI 资源键/对比度测试；后续项目新增测试工程时沿用相同命令，CI 在 M0-08 接入。

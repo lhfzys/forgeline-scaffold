@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-03 已完成。** M0-02 的 WPF/WPF-UI/Prism/MediatR/Polly 临时验证已关闭并清理，结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。正式仓库已建立 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 中央包管理、[构建约定](docs/conventions/BUILD.md) 与 [依赖边界](docs/conventions/DEPENDENCIES.md)；独立 `ForgeLine.UI` 类库与可启动的 `ForgeLine.Desktop` 空壳宿主均已通过构建。下一步 M0-04a：在 `ForgeLine.UI` 定义语义主题 token 与深/浅资源字典。
+**M0-04a 已完成。** M0-03 的构建/包管理/项目骨架已完成；`ForgeLine.UI` 现在包含 30 个语义 brush token 的深/浅色板，并有 `ForgeLine.UI.Tests` 的 15 项键一致与对比度检查。`ForgeLine.Desktop` 仍是无主题的空壳占位窗口；下一步 M0-04b 将 WPF-UI 基础主题、色板与运行时切换组合起来。
 
 ## 先读哪些文档
 
@@ -16,6 +16,7 @@
 4. [脚手架方向方案](docs/SCAFFOLD_PLAN.md)：为什么是“小内核 + 可选模块”、UI/PLC/性能/许可取舍。
 5. [ADR 索引](docs/adr/README.md)：已经落盘的关键决策。
 6. [学习记录](docs/LEARNING_LOG.md)：每个微步骤做了什么、验证结果、应理解的概念与未验证边界。
+7. [主题与语义颜色约定](docs/conventions/UI_THEME.md)：色板 token、对比度门槛与资源键检查规则。
 
 ## 公司电脑 / 家里电脑切换
 
