@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-**M0-03a/03b 已完成。** M0-02 的 WPF/WPF-UI/Prism/MediatR/Polly 临时验证已关闭并清理，结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。正式仓库已建立 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 中央包管理与 [构建约定](docs/conventions/BUILD.md)；独立 `ForgeLine.UI` 类库已创建、仅引用 WPF-UI、已加入解决方案并通过还原/构建。下一步 M0-03c：创建正式 `ForgeLine.Desktop` 宿主骨架。
+**M0-03 已完成。** M0-02 的 WPF/WPF-UI/Prism/MediatR/Polly 临时验证已关闭并清理，结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。正式仓库已建立 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 中央包管理、[构建约定](docs/conventions/BUILD.md) 与 [依赖边界](docs/conventions/DEPENDENCIES.md)；独立 `ForgeLine.UI` 类库与可启动的 `ForgeLine.Desktop` 空壳宿主均已通过构建。下一步 M0-04a：在 `ForgeLine.UI` 定义语义主题 token 与深/浅资源字典。
 
 ## 先读哪些文档
 
@@ -64,4 +64,4 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-所有产物集中到仓库根 `artifacts/`：当前 `ForgeLine.UI` 输出在 `artifacts/bin/ForgeLine.UI/debug/` 与 `.../release/`，中间文件在 `artifacts/obj/ForgeLine.UI/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。测试命令在首个测试项目建立后补入。
+所有产物集中到仓库根 `artifacts/`：`ForgeLine.UI` 类库与 `ForgeLine.Desktop` 宿主分别输出到 `artifacts/bin/<项目名>/debug/`、`.../release/`，中间文件在 `artifacts/obj/<项目名>/...`；子项目内不生成 `bin/`、`obj/`。`artifacts/` 被 Git 忽略，中央包版本只在 `Directory.Packages.props` 修改，详见 [构建约定](docs/conventions/BUILD.md)。当前 Desktop 只是无主题的空壳窗口；测试命令在首个测试项目建立后补入。

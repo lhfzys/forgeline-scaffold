@@ -363,3 +363,53 @@
 - 构建输出为 SDK 默认布局；`artifacts/` 被忽略，换电脑后需通过 restore/build 重建，不随 Git 同步。
 
 **下一步 M0-03c**：创建 `platform/hosts/ForgeLine.Desktop` WPF WinExe 正式宿主骨架，引用 `ForgeLine.UI` 和 Prism.DryIoc/MediatR/Polly.Core，建立最小正式组合根与空壳启动，再做构建和启停冒烟。详见 [M0 手册](iterations/M0.md)。
+
+### M0-03c — 正式 ForgeLine.Desktop 宿主、组合根与空壳启动
+
+**这一步回答：从正式的、干净的仓库文件出发，能不能得到一个由 Prism 组合根真正创建出来的 WPF 桌面宿主，并且构建产物按约定集中到 `artifacts/`？**
+
+本次没有复制 M0-02 的探针、`--smoke-*` 参数或临时演示 UI；没有加入业务模块、MediatR 处理器或 Polly 策略。
+
+#### 做了什么
+
+- 新建 `platform/hosts/ForgeLine.Desktop/ForgeLine.Desktop.csproj`：
+  - `OutputType=WinExe`、`TargetFramework=net10.0-windows`、`UseWPF=true`；
+  - 唯一 `ProjectReference` 指向 `platform/ui/ForgeLine.UI/ForgeLine.UI.csproj`；
+  - 顶层 `PackageReference`（均不写 `Version`）：`Prism.DryIoc`、`MediatR`、`Polly.Core`；`WPF-UI` 不直接声明，由 UI 项目传递；
+  - 公共 `Nullable`、`ImplicitUsings`、`TreatWarningsAsErrors`、锁文件与 artifacts 输出均继承根配置。
+- `App.xaml` 根类型为 `prism:PrismApplication`，不设 `StartupUri`；`App.xaml.cs` 重写：
+  - `CreateShell()` → `Container.Resolve<MainWindow>()`；
+  - `RegisterTypes(IContainerRegistry)` → 注册 `MainWindowViewModel` 与 `MainWindow` 两个单例。当前没有其他服务可注册，所以只做这两项。
+- `Views/MainWindow.xaml` 是最小普通 WPF 窗口（尚未套 WPF-UI 主题/自定义 Shell），`Title="{Binding Title}"`，内容绑定标题和副标题；`MainWindow(MainWindowViewModel viewModel)` 只保留构造函数注入并设置 `DataContext`；`MainWindowViewModel` 只提供 `Title`/`Subtitle` 两个只读属性。
+- 用 `dotnet sln ForgeLine.slnx add` 将项目挂到解决方案的 `/platform/hosts/` 文件夹。还原后生成 Desktop 的 `packages.lock.json`。
+
+#### 验证结果
+
+| 项 | 实际结果 |
+|---|---|
+| 项目引用 | Desktop 仅引用 `ForgeLine.UI`；UI 仍无项目引用、仍只直接引用 WPF-UI |
+| 顶层包 | `Prism.DryIoc 8.1.97`、`MediatR 12.4.1`、`Polly.Core 8.9.1` |
+| 传递/项目依赖 | 锁文件包含 Prism.Wpf/Core、DryIoc.dll、Microsoft.Xaml.Behaviors.Wpf、MediatR.Contracts、Microsoft.Extensions.DependencyInjection.Abstractions、WPF-UI/Abstractions，以及 Project 类型的 `forgeline.ui` |
+| 锁文件 | `platform/hosts/ForgeLine.Desktop/packages.lock.json` 生成；`CI=true` 下 `dotnet restore ForgeLine.slnx --locked-mode` 成功 |
+| Debug 构建 | 0 警告 0 错误；输出 `artifacts/bin/ForgeLine.Desktop/debug/ForgeLine.Desktop.exe`（及依赖） |
+| Release 构建 | 0 警告 0 错误；输出 `artifacts/bin/ForgeLine.Desktop/release/ForgeLine.Desktop.exe` |
+| 本地生成物 | 两个正式项目目录均无 `bin/`、`obj/`；都在根 `artifacts/` 内 |
+| 启动冒烟 | 从 `artifacts/bin/ForgeLine.Desktop/debug/ForgeLine.Desktop.exe` 启动，窗口句柄有效、标题 `ForgeLine`、`Responding=True`、`WaitForInputIdle=True` |
+| 退出 | 关闭主窗口后退出码 0，无残留 `ForgeLine.Desktop` 进程 |
+
+#### 本步要理解的概念
+
+1. **正式宿主是唯一组合根**：`App` 负责决定窗口如何被创建、窗口需要什么依赖；窗体/ViewModel 不自己创建容器或服务。后续的导航服务、日志、配置、MediatR 注册等都在这里或其委托的扩展中组装。
+2. **`CreateShell` 与 `RegisterTypes` 的顺序**：Prism 先让应用注册类型，再调用 `CreateShell()` 从容器解析 Shell；`MainWindow` 的构造函数需要 `MainWindowViewModel`，DryIoc 沿对象图解析并注入。`StartupUri` 已被删除，窗口的创建确实经过 Prism 而不是 WPF 自动 new。
+3. **项目引用 vs 包引用**：`ForgeLine.UI` 是项目引用，因为它是我们自己的可复用库；Prism/MediatR/Polly 是 NuGet 包引用，由中央版本表决定版本、由锁文件固定依赖图。`WPF-UI` 通过 UI 项目的依赖传递到宿主输出，不在 Desktop 重复声明。
+4. **为什么现在不注册 MediatR 处理器或 Polly 策略**：当前没有任何真实请求/行为需要它们。M0-02 已验证了同容器接入方法，但正式项目不注册假处理器、假策略或探针；等第一个真实消息/管道出现时，再按 [ADR-0005](adr/0005-verified-stack-baseline.md) 在同一容器显式登记，避免空壳功能和被误认成业务的“演示代码”。
+5. **当前窗口为什么还是朴素样式**：本步只验证正式宿主骨架和组合根。WPF-UI 的 `ThemesDictionary`/`ControlsDictionary`、截图中的深色语义 token 与主题切换是 M0-04 的工作；Shell 导航与 Menu 是 M0-05；不要把这个占位窗口当作最终视觉。
+
+#### 本步没有验证什么
+
+- 没验证正式主题、颜色 token、深浅切换、资源字典加载或控件矩阵（M0-04）。
+- 没验证导航 Shell、模块、Region 或页面切换（M0-05）。
+- 没在正式宿主里解析/调用 MediatR 或执行 Polly pipeline（等真实场景）；只验证了项目引用和锁文件。
+- 没建立测试项目、配置/日志、异常边界、启动性能基线或发布包。
+
+**下一步 M0-04a**：在 `ForgeLine.UI` 定义深/浅语义主题 token 与两套资源字典，先保证颜色角色、资源键成对一致，并建立可重复检查；不在本步接入完整 Shell 或业务。详见 [M0 手册](iterations/M0.md)。

@@ -2,7 +2,7 @@
 
 > 这是可更新的执行看板；稳定的方向与取舍见 [SCAFFOLD_PLAN.md](SCAFFOLD_PLAN.md)，AI/协作者必须遵守的规则见根目录 [AGENTS.md](../AGENTS.md)。
 >
-> 最后更新：2026-12-22。M0-03a/03b 已完成；下一微步骤：**M0-03c 创建正式 `ForgeLine.Desktop` 宿主骨架与最小组合根**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
+> 最后更新：2026-12-22。M0-03 已完成；下一微步骤：**M0-04a 在 `ForgeLine.UI` 定义语义主题 token 与深/浅资源字典**。微步骤见 [M0 执行手册](iterations/M0.md)，已完成步骤的学习摘要见 [学习记录](LEARNING_LOG.md)。
 
 状态：`[x]` 已完成并留下证据；`[~]` 当前进行；`[ ]` 未开始；`[!]` 阻塞，需先决策。每次只推进一个 `[~]`；同一里程碑内可以调整次序，但必须先更新本文件。
 
@@ -44,7 +44,7 @@
 
 | 里程碑 | 目标 | 状态 |
 |---|---|---|
-| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` 03a/03b 已完成，下一步 03c |
+| P0 / M0 基线 | 仓库、规则、中央包管理、独立 UI 类库、兼容性验证、能启动的壳 | `[~]` M0-03 已完成，下一步 M0-04a |
 | M1 数据闭环 | 假通道、连接监督、1512 读、点表/采集/质量、无重试写、诊断 | `[ ]` |
 | M2 可复用界面 | 截图风格仪表盘、独立 UI 组件、设备中心、模块模板、启动回归 | `[ ]` |
 | M3 交付 v0.1 | 发布脚本/包、CI、许可清单、文档、tag | `[ ]` |
@@ -60,8 +60,8 @@
 | P0-03 | 跨电脑接续与单步工作流 | `ENVIRONMENT.md`、`check-environment.ps1`、项目级 `forgeline-step` 技能与 M0 微步骤手册；第二台电脑可以只凭仓库恢复上下文、检查工具并知道下一单步。 | M0-01 | `[x]` |
 | M0-01 | 空解决方案与技术基线 | `ForgeLine.slnx`、`global.json`、`.gitignore`；记录 SDK 与仓库约定。 | P0-01 | `[x]` |
 | **M0-02** | **Prism 8.1.97 兼容性验证** | 用临时最小 WPF 工程按 [M0 手册](iterations/M0.md) 的 6 个微步骤验证：`.NET 10` 下 Prism.DryIoc.Wpf 8.1.97 可启动；模块注册、Region 导航、VM 注入正常；WPF-UI 4.3 主题可切换；MediatR 12.4.1、Polly 8.9.1 能在同一组合根注册并被解析。结果、限制与版本写入 ADR；临时工程不进入正式解决方案。 | M0-01、P0-03 | `[x]` 验证门通过，spike 已清理，ADR-0005 落盘 |
-| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[~]` 03a/03b 已通过，下一步 03c |
-| M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[ ]` |
+| M0-03 | 正式项目骨架与构建约束 | 只创建本阶段需要的项目（宿主、UI、测试等）；目录和项目引用符合 AGENTS；`Directory.Build.props` 与仓库根中央包管理 `Directory.Packages.props` 落盘（`PackageReference` 不写 `Version`）；不出现空壳功能。 | M0-02 通过 | `[x]` 03a/03b/03c 全部通过，Desktop 启停已实测 |
+| M0-04 | 通用 UI 基础 | `ForgeLine.UI` 独立项目：深浅两套主题资源、语义 token、最小基础样式；依赖只有 WPF/WPF-UI/通用库；资源键完整性可检查。 | M0-03 | `[ ]` 下一步 M0-04a |
 | M0-05 | Shell 与导航 | `ForgeLine.Desktop` 可启动；单一 Prism 导航；WPF-UI 只负责菜单/外观；至少两个占位页可切换，选中态与返回不走两套路由。 | M0-04 | `[ ]` |
 | M0-06 | 配置、日志与偏好 | 只读基础配置 + 用户主题/窗口偏好；原子保存、校验错误可定位；最小日志/全局异常边界；首屏前不读数据库/不连 PLC。 | M0-03 | `[ ]` |
 | M0-07 | 启动计时与首轮基线 | 记录 T0/T1/T2 和分段耗时；在目标机器 Release 条件测 ≥10 次；记录 p50/p95，校准预算 ADR；无 PLC 时也测。 | M0-05、M0-06 | `[ ]` |
@@ -116,9 +116,9 @@
 
 1. `[x]` `M0-03a` 仓库级构建与包基线——2026-12-22 已通过：根 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 落盘，中央管理 WPF-UI 4.3.0、Prism.DryIoc 8.1.97、MediatR 12.4.1、Polly.Core 8.9.1；详情见 [BUILD.md](conventions/BUILD.md) 与学习记录。
 2. `[x]` `M0-03b` `ForgeLine.UI` 独立项目骨架——2026-12-22 已通过：仅引用 WPF-UI、无项目引用；真实还原/构建验证中央包管理与锁文件；构建产物集中到根 `artifacts/`；详见 [学习记录](LEARNING_LOG.md)。
-3. `[ ]` `M0-03c` `ForgeLine.Desktop` 正式宿主与可构建启动——下一步。
+3. `[x]` `M0-03c` `ForgeLine.Desktop` 正式宿主与可构建启动——2026-12-22 已通过：仅项目引用 `ForgeLine.UI`；顶层包为 Prism.DryIoc、MediatR、Polly.Core；PrismApplication 最小组合根 + 构造注入；Debug/Release 0 警告 0 错误；窗口实际启动并正常退出。
 
-M0-03a 只写仓库级基线，没有创建项目；正式项目在 03b/03c 从干净文件开始，不照搬已删除的烟测代码。
+M0-03 已完成。下一步进入 M0-04：先做 **M0-04a 语义主题 token 与深/浅资源字典**，M0-04 的其余主题整合/组件规则临近时再拆；不要一次把全部 UI 做进一个提交。
 
 ## 6. 优化规则与停车区
 
@@ -168,3 +168,4 @@ M0-03a 只写仓库级基线，没有创建项目；正式项目在 03b/03c 从�
 | 2026-12-22 | M0-02f 收口与清理 | 新增 ADR-0005（已验证版本、组合规则、未验证边界）；ADR-0003 验证门关闭；删除全部 10 个仓库外临时目录（spike、包/截图、检查控制台），复查无残留、无 spike 进程；正式解决方案仍无项目。 | 通过；M0-02 完成 |
 | 2026-12-22 | M0-03a 构建与中央包基线 | 新增 `.editorconfig`、`Directory.Build.props`、`Directory.Packages.props` 与 `docs/conventions/BUILD.md`。XML 有效；`dotnet msbuild` 实际求值 LangVersion=latest、Nullable=enable、ImplicitUsings=enable、TreatWarningsAsErrors=true、Deterministic=true、RestorePackagesWithLockFile=true；`CI=true` 时 RestoreLockedMode/ContinuousIntegrationBuild=true；中央 PackageVersion 为 WPF-UI 4.3.0、Prism.DryIoc 8.1.97、MediatR 12.4.1、Polly.Core 8.9.1；空解决方案 build 0 错误、1 个“找不到可还原项目”的预期警告；无项目被创建。 | 通过；下一步 M0-03b |
 | 2026-12-22 | M0-03b ForgeLine.UI 独立类库与统一输出 | 新增 `platform/ui/ForgeLine.UI`（net10.0-windows、UseWPF、仅 WPF-UI 包引用、无项目引用；含 `ThemeInfo` 标记），添加到 `ForgeLine.slnx` 的 `/platform/ui/` 文件夹。根 `Directory.Build.props` 增加 `UseArtifactsOutput=true`、`ArtifactsPath=$(MSBuildThisFileDirectory)artifacts`。首次还原生成 `packages.lock.json`（WPF-UI 4.3.0 + WPF-UI.Abstractions 4.3.0）；`CI=true dotnet restore --locked-mode` 成功；Debug/Release 构建均 0 警告 0 错误；产物位于 `artifacts/bin/ForgeLine.UI/{debug,release}`，项目目录无 bin/obj，artifacts 被 Git 忽略。 | 通过；下一步 M0-03c |
+| 2026-12-22 | M0-03c ForgeLine.Desktop 正式宿主骨架 | 新增 `platform/hosts/ForgeLine.Desktop` WinExe（net10.0-windows、UseWPF），仅项目引用 `ForgeLine.UI`，顶层包 MediatR 12.4.1、Polly.Core 8.9.1、Prism.DryIoc 8.1.97，无 WPF-UI 直接引用（经 UI 项目传递）。`App : PrismApplication` 重写 `CreateShell`/`RegisterTypes`，`MainWindow(MainWindowViewModel)` 构造注入并设置 DataContext；尚无 MediatR handler/Polly pipeline 注册、主题或业务。`packages.lock.json` 生成并通过 `CI=true --locked-mode`；Debug/Release 构建 0 警告 0 错误；从 `artifacts/bin/ForgeLine.Desktop/debug/ForgeLine.Desktop.exe` 启动后窗口标题 ForgeLine、Responding=True、WaitForInputIdle=True，关闭退出码 0、无残留进程；项目目录无 bin/obj。 | 通过，M0-03 完成；下一步 M0-04a |

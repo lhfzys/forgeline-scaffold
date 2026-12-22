@@ -1,6 +1,6 @@
 # 构建与包管理约定
 
-> 状态：M0-03a/03b 已落盘并经 `ForgeLine.UI` 实际验证（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
+> 状态：M0-03a/03b/03c 已落盘并经 `ForgeLine.UI` 与 `ForgeLine.Desktop` 实际验证（2026-12-22）。适用于仓库内所有正式项目。背景与验证证据见 [ADR-0005](../adr/0005-verified-stack-baseline.md)。
 
 ## 1. 三个文件的职责
 
@@ -63,7 +63,13 @@ dotnet build ForgeLine.slnx -c Debug
 dotnet build ForgeLine.slnx -c Release
 ```
 
-M0-03b 对 `ForgeLine.UI` 的 Debug/Release 构建均为 0 警告 0 错误；输出见第 3 节。CI 锁定还原可显式验证：
+M0-03b/03c 对 `ForgeLine.UI` 与 `ForgeLine.Desktop` 的 Debug/Release 构建均为 0 警告 0 错误；输出见第 3 节。运行当前 Debug 空壳宿主：
+
+```powershell
+.\artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe
+```
+
+M0-03c 已验证它能打开标题为 `ForgeLine` 的空壳窗口并正常关闭。CI 锁定还原可显式验证：
 
 ```powershell
 $env:CI = 'true'

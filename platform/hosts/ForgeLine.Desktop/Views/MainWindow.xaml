@@ -1,0 +1,19 @@
+<Window x:Class="ForgeLine.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}"
+        Width="720" Height="420"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <StackPanel HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+            <TextBlock HorizontalAlignment="Center"
+                       FontSize="32"
+                       FontWeight="SemiBold"
+                       Text="{Binding Title}" />
+            <TextBlock Margin="0,8,0,0"
+                       HorizontalAlignment="Center"
+                       Text="{Binding Subtitle}" />
+        </StackPanel>
+    </Grid>
+</Window>

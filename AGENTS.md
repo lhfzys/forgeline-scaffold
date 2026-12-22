@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0-03a/03b 已完成；下一步 M0-03c 创建正式 `ForgeLine.Desktop` 宿主骨架与最小组合根**。仓库、远程、独立 `ForgeLine.UI` 类库、正式构建/中央包管理/统一产物输出基线、规划/环境/学习文档与项目技能已建立；尚无业务功能或 Desktop 项目。验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)，构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0-03 已完成；下一步 M0-04a 在 `ForgeLine.UI` 定义语义主题 token 与深/浅资源字典**。仓库、正式构建/中央包管理/统一产物输出、独立 `ForgeLine.UI` 与可启动的 `ForgeLine.Desktop` 骨架已建立；尚无业务功能、最终主题或导航 Shell。构建/包规则见 [BUILD.md](docs/conventions/BUILD.md)，项目依赖边界见 [DEPENDENCIES.md](docs/conventions/DEPENDENCIES.md)，验证结论见 [ADR-0005](docs/adr/0005-verified-stack-baseline.md)。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -95,11 +95,11 @@ templates/                              模块模板；M2 验证后再固化
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
 - 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
-- 当前已实测的构建命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`；测试命令在测试项目建立后补入。
+- 当前已实测命令：`dotnet restore ForgeLine.slnx`、`dotnet build ForgeLine.slnx -c Debug`、`dotnet build ForgeLine.slnx -c Release`；启动 Debug 宿主为 `artifacts\bin\ForgeLine.Desktop\debug\ForgeLine.Desktop.exe`（M0-03c 已验证能打开标题 ForgeLine 的窗口并正常关闭）。Debug/Release 产物在 `artifacts/bin/<项目>/<debug|release>/`；测试命令在测试项目建立后补入。
 
 ## 7. 当前约束与待确认
 
-- 下一步是开发计划中的 **M0-03c：创建 `platform/hosts/ForgeLine.Desktop` 正式宿主骨架与最小组合根**（引用 `ForgeLine.UI`、Prism.DryIoc、MediatR、Polly.Core，构建并启动/退出冒烟）；不要复制已删除的临时烟测代码，不提前加入业务模块。
+- 下一步是开发计划中的 **M0-04a：在 `ForgeLine.UI` 定义深/浅语义主题 token 与两套资源字典**（同时建立资源键一致性检查；不在本步接入完整 Shell 或业务）；不要复制已删除的临时烟测代码，MediatR handler / Polly pipeline 等到第一个真实使用场景再注册。
 - 1512 现场信息（不阻塞 M0）：1512C-1 PN 还是 1512SP-1 PN、完整订货号/固件、网口/IP、TIA 条件、是否有测试 PLC 或仿真。
 - 目标 Windows 版本、分辨率/DPI、是否需要登录和安装器；未确认前不把登录或安装器加入 v0.1。
 - 任何计划外的新能力先记入开发计划的待评估区，不直接扩大当前任务范围。

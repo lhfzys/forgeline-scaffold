@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/platform/" />
+  <Folder Name="/platform/hosts/">
+    <Project Path="platform/hosts/ForgeLine.Desktop/ForgeLine.Desktop.csproj" />
+  </Folder>
   <Folder Name="/platform/ui/">
     <Project Path="platform/ui/ForgeLine.UI/ForgeLine.UI.csproj" />
   </Folder>

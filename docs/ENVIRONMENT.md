@@ -13,7 +13,7 @@
 | PowerShell | Windows 自带 PowerShell 5.1 或 PowerShell 7 均可运行检查脚本 | `pwsh --version` 或 `powershell -NoProfile -Command "$PSVersionTable.PSVersion"` |
 | 编辑器 | Visual Studio（含 .NET 桌面开发）或 Rider 任选；不是命令行构建的硬前提 | 可选 |
 
-项目只用 WPF/.NET 工具链；目前不需要 Node、Python、数据库服务或管理员权限。`global.json` 让 SDK 不满足要求的电脑**明确失败**，而不是悄悄用旧 SDK 产生不可复现的结果。M0-03a 已落盘 [Directory.Packages.props](../Directory.Packages.props)（中央包管理）和 [Directory.Build.props](../Directory.Build.props)（含锁文件与统一产物目录开关）；M0-03b 已生成并提交首个 [ForgeLine.UI 的 packages.lock.json](../platform/ui/ForgeLine.UI/packages.lock.json)，以后每个正式项目的锁文件也都必须提交。构建产物集中在仓库根 `artifacts/`，不随 Git 同步，克隆后还原/构建即可重建。
+项目只用 WPF/.NET 工具链；目前不需要 Node、Python、数据库服务或管理员权限。`global.json` 让 SDK 不满足要求的电脑**明确失败**，而不是悄悄用旧 SDK 产生不可复现的结果。M0-03a 已落盘 [Directory.Packages.props](../Directory.Packages.props)（中央包管理）和 [Directory.Build.props](../Directory.Build.props)（含锁文件与统一产物目录开关）；已有 [ForgeLine.UI](../platform/ui/ForgeLine.UI/packages.lock.json) 与 [ForgeLine.Desktop](../platform/hosts/ForgeLine.Desktop/packages.lock.json) 的锁文件入库，以后每个正式项目的锁文件也都必须提交。构建产物集中在仓库根 `artifacts/`，不随 Git 同步，克隆后还原/构建即可重建。
 
 ## 2. 首次在另一台电脑接续
 
