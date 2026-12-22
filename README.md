@@ -6,14 +6,25 @@
 
 ## 当前状态
 
-**M0 准备中。** 已建立仓库、空解决方案、规划、ADR 和 `AGENTS.md`；尚未创建应用项目。下一步是 M0-02：验证 Prism 8.1.97（MIT）在 .NET 10 上的最小可用性。
+**M0 准备中。** 已建立仓库、空解决方案、规划、ADR、环境文档、单步工作流技能和 `AGENTS.md`；尚未创建应用项目。下一步是 M0-02：按 [M0 执行手册](docs/iterations/M0.md) 验证 Prism 8.1.97（MIT）在 .NET 10 上的最小可用性。
 
 ## 先读哪些文档
 
 1. [AGENTS.md](AGENTS.md)：目录、依赖、启动/可靠性红线与工作方式。
 2. [开发执行计划](docs/DEVELOPMENT_PLAN.md)：当前任务、验收条件、里程碑和调整记录。
-3. [脚手架方向方案](docs/SCAFFOLD_PLAN.md)：为什么是“小内核 + 可选模块”、UI/PLC/性能/许可取舍。
-4. [ADR 索引](docs/adr/README.md)：已经落盘的关键决策。
+3. [M0 微步骤手册](docs/iterations/M0.md)：当前迭代拆到什么粒度、每一步要理解和验证什么。
+4. [脚手架方向方案](docs/SCAFFOLD_PLAN.md)：为什么是“小内核 + 可选模块”、UI/PLC/性能/许可取舍。
+5. [ADR 索引](docs/adr/README.md)：已经落盘的关键决策。
+
+## 公司电脑 / 家里电脑切换
+
+以 GitHub 仓库为唯一事实源，不在电脑之间复制 `bin/`、`obj/`、私钥、日志或本地用户配置。每台电脑单独安装 Git 和 .NET SDK 10.0.4xx，单独配置 SSH 密钥，然后克隆仓库并运行只读的环境检查：
+
+```powershell
+pwsh -NoProfile -File .\scripts\check-environment.ps1
+```
+
+完整步骤、开工/收工清单和状态存放位置见 [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md)。AI 助手继续单步开发时可按仓库内 [forgeline-step 技能](.agents/skills/forgeline-step/SKILL.md) 的流程推进（DSH 以仓库根为工作目录时自动发现；否则让它先读该文件）：它规定怎样找到当前唯一任务、验证、说明概念、提交并推送；规则本身仍以 `AGENTS.md`、开发计划和 ADR 为准，不形成第二份真相。
 
 ## 目标结构
 

@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库全部文件。更新日期：2026-12-22。
 >
-> 当前状态：**M0 准备中**。项目名已定为 **ForgeLine**，Prism 8.1.97（MIT）为已确认的基线，待 M0 兼容性验证。仓库、远程、空解决方案和规划文档已建立；尚无应用项目或业务代码。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
+> 当前状态：**M0 准备中**。项目名已定为 **ForgeLine**，Prism 8.1.97（MIT）为已确认的基线，待 M0 兼容性验证。仓库、远程、空解决方案、规划/环境文档和项目技能已建立；尚无应用项目或业务代码。先读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 与 [M0 微步骤手册](docs/iterations/M0.md) 确认当前任务，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md)。
 
 ## 1. 项目目标与边界
 
@@ -18,10 +18,10 @@
 
 ## 2. 开始工作前
 
-1. 阅读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 的当前任务与退出条件，再读 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md) 中与任务相关的部分。
+1. 阅读 [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) 的当前焦点与退出条件、[docs/iterations/M0.md](docs/iterations/M0.md) 中当前微步骤，以及 [docs/SCAFFOLD_PLAN.md](docs/SCAFFOLD_PLAN.md) 中与任务相关的部分。推进单步流程时按仓库内 [forgeline-step 技能](.agents/skills/forgeline-step/SKILL.md) 执行；若当前工具/工作目录未自动加载该技能，直接读这个文件。它只规定流程，不替代本文件和 ADR。
 2. 查看 `docs/adr/` 与 `docs/conventions/` 中已经落盘的决策和规范；尚未创建的文件视为“还没决定”，不要凭假设写死。
 3. 若代码、现有文档与本文冲突，先停下核实，修正文档或实现后再继续；不要把冲突静默留给下一个人。
-4. 在已有实现阶段，先检查 Git 工作区，保持别人的未提交改动不受影响。
+4. 先检查 Git 工作区与远程同步状态，保持别人的未提交改动不受影响。换电脑时按 [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) 检查环境，不复制另一台电脑的生成物、私钥、用户配置或本地数据。
 
 ## 3. 目标目录与依赖红线
 
@@ -81,6 +81,7 @@ templates/                              模块模板；M2 验证后再固化
 ## 6. 工作方式与完成标准
 
 - 一次只做小而有价值的变化；保持 `main` 每次提交可构建。使用 Conventional Commits 风格，提交应能独立回滚；参考目录在仓库外，不得通过复制或移动进入仓库。
+- 按当前微步骤单步推进：先说明目的/不做什么/验收，再实现、验证、提交并推送；不要一次完成整个里程碑。每步用通俗中文说明一个本次涉及的关键概念，并指出对应代码位置，帮助用户边做边理解。
 - 任务先写清验收条件；相关单测/契约测试与文档同步更新，不把“能编译”当完成。
 - 新功能优先证明既有边界够用，不先加抽象层、空项目或“以后可能用”的接口。
 - 不为了最新版同时升级 Prism、MediatR、WPF-UI 等大件；每次只做一个可验证的升级。
@@ -88,7 +89,7 @@ templates/                              模块模板；M2 验证后再固化
 - async 全链路并传取消令牌；禁止 UI 线程 sync-over-async、无界 `.Result`/`.Wait()` 和后台线程同步调用 UI。
 - 测试默认不依赖真机。假通道只能用于测试/明确标记的演示；真机未测的项目必须写“未验收”，不能写成“已支持”。
 - 新增主题、控件或模块指南必须由真实演练验证；`AGENTS.md` 保持短小稳定，状态与细节放 ADR/里程碑文档。
-- 常用构建、测试、发布命令在 M0 创建后由仓库脚本实测再写入本文件，不编造不存在的脚本。
+- 环境自检命令 `pwsh -NoProfile -File .\scripts\check-environment.ps1` 已实测；应用构建、测试、发布命令在对应脚本建立并验证后再写入本文件，不编造不存在的脚本。
 
 ## 7. 当前约束与待确认
 

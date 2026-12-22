@@ -5,7 +5,7 @@
 
 ## 决策
 
-- 新仓库根为 `D:\workspace\dsh-wpf\ForgeLine`，远程 `origin` 为 `git@github.com:lhfzys/forgeline-scaffold.git`。参考项目位于仓库外同级 `_review`，不纳入版本管理。
+- 仓库根为 ForgeLine 工作副本（本机 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑可克隆到任意路径），远程 `origin` 为 `git@github.com:lhfzys/forgeline-scaffold.git`。参考项目位于当前工作区同级的 `_review`，不纳入版本管理。
 - 目录按职责分层：`platform/hosts`、`core`、`contracts`、`infra`、`ui`、`drivers`、`modules`、`tests`，细节见 [开发计划](../DEVELOPMENT_PLAN.md) 和根 `AGENTS.md`。
 - 初版扩展单元是编译期 Prism 模块，不加载磁盘 DLL，不建可回收 AssemblyLoadContext；运行期插件在有真实独立交付需求前不做。
 - `ForgeLine.UI` 是独立通用 UI 库，只依赖 WPF、WPF-UI 与必要的通用 .NET 库，不依赖 Prism、MediatR、Polly、领域契约或实现项目。

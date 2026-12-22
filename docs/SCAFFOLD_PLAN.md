@@ -4,7 +4,7 @@
 >
 > 依据：对 [AP-Scaffold](../../_review/AP-Scaffold/README.md) 的只读检查，以及 [dashboard.jpg](../../_review/dashboard.jpg) 的视觉参考。本次没有运行参考程序、没有做性能基准、没有改动参考项目；文中的耗时预算是待验证的验收目标，不是实测结果。
 >
-> 2026-12-22 最终修订：项目名定为 **ForgeLine**，独立仓库根目录为 `D:\workspace\dsh-wpf\ForgeLine`，参考目录留在仓库外；项目按参考项目的思路分层，通用 UI 独立成项目；Prism 采用 **8.1.97（MIT）**，待 M0-02 在 .NET 10 上做兼容性验证。当前只有空解决方案与文档，没有应用代码。
+> 2026-12-22 最终修订：项目名定为 **ForgeLine**，已有独立仓库（本机工作副本 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑可克隆到任意路径），参考目录留在仓库外；项目按参考项目的思路分层，通用 UI 独立成项目；Prism 采用 **8.1.97（MIT）**，待 M0-02 在 .NET 10 上做兼容性验证。当前只有空解决方案与文档，没有应用代码。
 
 ## 1. 结论
 
@@ -84,10 +84,10 @@
 
 ### 4.1 目录与项目边界
 
-新项目根目录是 `D:\workspace\dsh-wpf\ForgeLine`，参考项目位于同级的 `_review`，不在新仓库内。目录按参考项目的“宿主 / 核心 / 契约 / 基础设施 / UI / 驱动 / 模块 / 测试”分层，但把参考项目里名不副实的 `plugins` 改成 `modules` 和 `drivers`：v0.1 的模块是编译期 Prism 模块，不是运行期 DLL 插件。生产项目约 8～9 个；每个项目都对应一个真实边界，不为凑层次建空项目。
+仓库根是 ForgeLine 工作副本（本机为 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑可克隆到任意路径），参考项目在当前工作区同级的 `_review`，不在仓库内。目录按参考项目的“宿主 / 核心 / 契约 / 基础设施 / UI / 驱动 / 模块 / 测试”分层，但把参考项目里名不副实的 `plugins` 改成 `modules` 和 `drivers`：v0.1 的模块是编译期 Prism 模块，不是运行期 DLL 插件。生产项目约 8～9 个；每个项目都对应一个真实边界，不为凑层次建空项目。
 
 ```text
-D:\workspace\dsh-wpf\ForgeLine\
+ForgeLine/                            仓库根（可克隆到任意位置）
   .gitignore                        排除 bin、obj、用户配置、日志、现场配置与 IDE 生成物
   global.json  Directory.Build.props  Directory.Packages.props  .editorconfig
   AGENTS.md                         给编码助手的项目宪章，根目录唯一主入口
@@ -285,7 +285,7 @@ Siemens 1512 适配器（地址/类型、S7 库适配、错误归类）
 
 ## 9. Git 与协作方式
 
-- 新仓库根目录为 `D:\workspace\dsh-wpf\ForgeLine`，远程为 `git@github.com:lhfzys/forgeline-scaffold.git`。参考项目在同级 `_review`，位于仓库外；首次提交前用 `git status` 和 `git ls-files` 确认没有参考文件。绝不复制参考项目的 `.git`、`bin`、`obj`、日志或现场数据。
+- 仓库根为 ForgeLine 工作副本（本机 `D:\workspace\dsh-wpf\ForgeLine`），远程为 `git@github.com:lhfzys/forgeline-scaffold.git`。参考项目在工作区同级 `_review`，位于仓库外；首次提交前用 `git status` 和 `git ls-files` 确认没有参考文件。绝不复制参考项目的 `.git`、`bin`、`obj`、日志或现场数据。
 - `main` 保持随时可构建；少量短分支合并回来即可，不需要 GitFlow。提交用 Conventional Commits 风格（`feat(shell): ...`、`fix(plc): ...`），每个提交能独立说明和回滚。
 - 阶段门用 annotated tag 标记（如 `v0.1.0-m0`）；版本规则、依赖升级、生成物与配置模板写入仓库。用户偏好、现场 PLC 地址/密码、日志、数据库不提交。
 - 代码基线：`Directory.Build.props`、`Directory.Packages.props`、`.editorconfig`、nullable 开启、可复现还原；Windows CI 至少执行还原、构建、单元测试。测试项目与生产输出分离。
@@ -329,7 +329,7 @@ Siemens 1512 适配器（地址/类型、S7 库适配、错误归类）
 
 ## 12. 已确定与仍待确认
 
-**已确定**：项目名 ForgeLine；仓库根目录 `D:\workspace\dsh-wpf\ForgeLine`；远程地址 `git@github.com:lhfzys/forgeline-scaffold.git`；采用参考项目式分层并把通用 UI 独立成 `ForgeLine.UI`；Prism 8.1.97（MIT）为基线；v0.1 按小内核推进。执行顺序和状态见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
+**已确定**：项目名 ForgeLine；仓库根为 ForgeLine 工作副本（本机 `D:\workspace\dsh-wpf\ForgeLine`，其他电脑位置不限）；远程地址 `git@github.com:lhfzys/forgeline-scaffold.git`；采用参考项目式分层并把通用 UI 独立成 `ForgeLine.UI`；Prism 8.1.97（MIT）为基线；v0.1 按小内核推进。执行顺序和状态见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
 **仍待确认（不阻塞 M0-02）**：
 
