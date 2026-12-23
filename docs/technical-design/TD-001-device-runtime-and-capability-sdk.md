@@ -599,6 +599,8 @@ IPC 中的大结果与二进制数据（扫码图像、视觉检测图片、大�
 
 ### 8.2 进入实现前需要补充的详细设计
 
+> 《命令安全与 PLC 握手协议》和《租约、fencing 与审计完整性》已形成同目录独立 P0 技术设计；下表保留边界清单用于交叉核对，实现仍须按这两份设计完成联合评审/契约测试。其余项目另行补充。
+
 | 优先 | 详细设计 | 必须补齐的内容 |
 |---|---|---|
 | P0 | 《命令安全与 PLC 握手协议》 | CommandId/Sequence、PayloadHash、TriggerSequence、ExecutedSequence、ExecutionStatus/Result/Timestamp；参数区/触发区并发保护；重复/PLC 重启/区损坏处理；台账状态机、恢复对账、RPO/RTO |
