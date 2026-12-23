@@ -4,6 +4,8 @@
 
 已有规范：
 
+> 目标全景与分层说明见 [ARCHITECTURE.md](../ARCHITECTURE.md)（v0.1 最终形态 · 评审稿）。
+
 - [BUILD.md](BUILD.md)：构建属性、中央包管理、锁文件、警告与包升级约定（M0-03a）。
 - [DEPENDENCIES.md](DEPENDENCIES.md)：当前项目依赖图、允许/禁止的引用与检查命令（M0-03c）。
 - [UI_THEME.md](UI_THEME.md)：语义颜色 token、深浅色板、对比度门槛与资源键测试规则（M0-04a）。
